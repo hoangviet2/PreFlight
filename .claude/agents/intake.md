@@ -27,9 +27,9 @@ that, scoped so it can land as one small pull request.
 
 ## Decide
 
-PreFlight is a new repository with no code yet; the README gives only its name.
-Judge fit against `AGENTS.md` and the README, and accept issues that set up or
-build out the project.
+Preflight is an Atlassian Forge app for Codegeist 2026 that turns lessons from
+incidents into rules checked on pull requests and served to AI assistants over
+MCP (`CLAUDE.md`, `docs/PRODUCT_SPEC.md`). Reject items on the spec's cut list.
 
 - **ACCEPT** when the request is clear, fits the project, and can be built and
   reviewed as one pull request. If it is too big, accept a smaller first slice
