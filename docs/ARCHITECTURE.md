@@ -1,0 +1,207 @@
+# ARCHITECTURE.md — Preflight
+
+Everything marked **VERIFY** must be confirmed (Forge MCP server or a spike) before building on it. Update this file when confirmed.
+
+## 1. Big picture
+
+```
+LESSON SOURCES                         PREFLIGHT CORE                              WHERE RULES SHOW UP
+─────────────────                      ─────────────────────────                   ─────────────────────────
+Jira incident / reopened bug ─┐                                                    ┌─ Bitbucket PR card + merge check
+Confluence postmortem ────────┤        Rovo agent "Preflight"                      ├─ AI coding tools (rovo:mcp, two-way)
+Slack thread (TWG connector) ─┼──────► drafts rule + check ──► owner approves ──►  ├─ Rovo chat / Rovo app for Slack
+Bitbucket revert PR ──────────┤        (create_draft_rule)     (issue panel,       ├─ Jira issue panel + library page
+AI assistant (propose_rule) ──┤                                  batch page)       └─ Near-miss counter
+Manual "Make this a rule" ────┘                                      │
+                                                                     ▼
+                                                   Rule store: Forge SQL (source of truth)
+                                                   + Teamwork Graph (publish + read context)
+                                     ↻ new mistakes (human or AI) become new lessons
+```
+
+## 2. Modules (target) — see `docs/manifest.draft.yml`
+
+| Concern | Module(s) | Product | Status |
+|---|---|---|---|
+| Preflight agent | `rovo:agent` | Rovo | confirmed fields: key, name, description, icon, prompt, conversationStarters, actions, skills, followUpPrompt |
+| Agent + MCP tools | `action` (×N) | Rovo | confirmed: key, name, function, actionVerb, description, inputs |
+| MCP exposure | `rovo:mcp` (max 1 per app, ≤ 50 tools) | Rovo | Preview; external clients need admin enablement |
+| Rule approval on issue | `jira:issuePanel` (UI Kit) | Jira | standard |
+| Library, batch approval, near-miss counter | `jira:globalPage` (UI Kit) | Jira | standard |
+| Seeder + settings | `jira:adminPage` (UI Kit) | Jira | standard |
+| PR card | `bitbucket:repoPullRequestCard` (UI Kit) | Bitbucket | confirmed module name |
+| Merge check | `bitbucket:mergeCheck` | Bitbucket | confirmed; requires `read:pullrequest:bitbucket`; workspace admin must enable custom merge checks |
+| Lesson listeners | `trigger` | Jira / Confluence / Bitbucket | event names VERIFY |
+| Background jobs | `consumer` + `@forge/events` Queue; `scheduledTrigger` | platform | standard |
+| Storage | `sql` (Forge SQL) | platform | standard; migrations via `migrationRunner` |
+| TWG read | `api.asUser().requestTeamworkGraph(query)` (GraphQL) | platform | Preview API |
+| TWG write | `graph:connector` + `@forge/teamwork-graph` | platform | VERIFY (designed for external systems; object type for rules) |
+
+## 3. ⚠️ Critical design question: Jira site vs Bitbucket workspace
+
+Forge storage is per **installation**. A Jira site installation and a Bitbucket workspace installation are likely **separate installations with separate Forge SQL databases**. Rules approved in Jira might not be visible to the Bitbucket merge check. **RISK_CHECKS step 3 must settle this on day 1.**
+
+Options, in order of preference:
+
+| Option | How | Pros | Cons |
+|---|---|---|---|
+| A. Shared store works | If cross-product install shares storage | Simplest | Unlikely; VERIFY |
+| B. Web trigger bridge | Jira install exposes a `webtrigger` returning approved rules (JSON, signed with a shared secret). Bitbucket repo settings page stores URL + secret. Bitbucket functions fetch rules (egress to the web trigger domain) and cache them. Near-miss events posted back the same way. | Works with standard Forge features | Admin setup step; egress permission; secret management |
+| C. Rules in repo | Approved rules are exported as `.preflight/rules.yml`, committed to the repo (by a human or via a generated PR). Bitbucket side reads the file at the PR's commit. | Transparent, versioned, works offline | Needs a sync step; less "magic" |
+| D. TWG as bridge | Bitbucket side queries published rules via the Teamwork Graph | Elegant, fits theme | Depends on TWG write + query (Preview) |
+
+Default plan: **B**, with **C** as manual fallback. Record the decision here after the spike.
+
+## 4. Data model (Forge SQL, MySQL dialect)
+
+```sql
+CREATE TABLE IF NOT EXISTS rules (
+  id            VARCHAR(36)  PRIMARY KEY,
+  code          VARCHAR(16)  NOT NULL UNIQUE,         -- PF-7
+  title         VARCHAR(200) NOT NULL,
+  why           TEXT         NOT NULL,
+  owner_account VARCHAR(128),
+  status        VARCHAR(16)  NOT NULL DEFAULT 'draft', -- draft|approved|rejected|stale
+  check_json    TEXT         NOT NULL,                 -- {files, must_contain, must_not_contain, action}
+  trust         DECIMAL(3,2) NOT NULL DEFAULT 0.80,
+  created_by    VARCHAR(16)  NOT NULL,                 -- human|agent|ai_assistant|seed
+  created_at    DATETIME     NOT NULL,
+  approved_by   VARCHAR(128),
+  approved_at   DATETIME,
+  is_demo       BOOLEAN      NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE IF NOT EXISTS rule_targets (
+  rule_id   VARCHAR(36)  NOT NULL,
+  path_glob VARCHAR(300) NOT NULL,
+  service   VARCHAR(100),
+  INDEX (rule_id)
+);
+
+CREATE TABLE IF NOT EXISTS rule_sources (
+  rule_id     VARCHAR(36)  NOT NULL,
+  source_type VARCHAR(20)  NOT NULL,   -- incident|postmortem|slack_thread|revert|reopened_bug|ai_proposal|manual
+  source_ref  VARCHAR(200) NOT NULL,   -- PAY-219, page id, channel, PR id
+  url         VARCHAR(500),
+  INDEX (rule_id)
+);
+
+CREATE TABLE IF NOT EXISTS rule_events (
+  id         VARCHAR(36)  PRIMARY KEY,
+  rule_id    VARCHAR(36)  NOT NULL,
+  type       VARCHAR(20)  NOT NULL,    -- shown|hit|pass_after_hit|near_miss|acknowledged|dismissed
+  actor_type VARCHAR(16)  NOT NULL,    -- human|ai_assistant|system
+  actor_id   VARCHAR(128),
+  ref        VARCHAR(200),             -- PR id, issue key
+  detail     TEXT,
+  created_at DATETIME     NOT NULL,
+  INDEX (rule_id), INDEX (type), INDEX (created_at)
+);
+
+CREATE TABLE IF NOT EXISTS lesson_sources (
+  id          VARCHAR(36)  PRIMARY KEY,
+  source_type VARCHAR(20)  NOT NULL,
+  source_ref  VARCHAR(200) NOT NULL UNIQUE,
+  url         VARCHAR(500),
+  status      VARCHAR(16)  NOT NULL DEFAULT 'new',  -- new|drafted|ignored
+  created_at  DATETIME     NOT NULL
+);
+```
+
+Migrations: queue DDL with `migrationRunner` (from `@forge/sql`), run from an async event consumer on install/upgrade (up to 15 min runtime), wrap in retry with a 60 s timeout, keep DDL idempotent.
+
+Forge SQL limits to remember: 1 GiB per install (production), 150 DML req/s, SELECT timeout 5 s.
+
+## 5. Check engine (`src/checks/`) — pure, unit-tested
+
+Input: rule `check`, list of changed files with diff hunks, a function to fetch a file at the source commit.
+
+```
+for each approved rule:
+  matched = changedFiles.filter(f => check.files.some(g => minimatch(f.path, g)))
+  if matched is empty: skip (not shown)
+  for each matched file:
+    for each pattern in must_contain:
+      content = fetchFileAtSourceCommit(file.path)   # full file
+      if !regex(pattern).test(content): FAIL "file no longer contains <pattern>"
+    for each pattern in must_not_contain:
+      for each added line in diff:
+        if regex(pattern).test(line): FAIL "line N adds <pattern>"
+  result = PASS | FAIL(reasons[]) ; severity = check.action
+```
+
+Rules:
+- Regexes are validated at approval time; compile with a timeout guard (reject catastrophic patterns: limit length, no nested quantifiers).
+- Cap: 50 changed files, 300 KB per file fetched; beyond that, show "partial check".
+- Output is **explainable**: rule code, file, line (when known), the pattern, and why it matters.
+
+Bitbucket REST (via `api.asApp().requestBitbucket(route\`...\`)`):
+- PR: `/2.0/repositories/{workspace}/{repo_slug}/pullrequests/{id}`
+- Diffstat: `/2.0/repositories/{workspace}/{repo_slug}/pullrequests/{id}/diffstat`
+- Diff: `/2.0/repositories/{workspace}/{repo_slug}/pullrequests/{id}/diff`
+- File at commit: `/2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}`
+
+Merge check returns pass/fail with a message. VERIFY exact response shape with `forge-app-manifest-guide` / merge-check tutorial.
+
+## 6. Actions (Rovo agent + MCP tools)
+
+`rovo:mcp` exposes existing `action` modules as tools; the agent uses the same actions.
+
+| Action key | Verb | Inputs | Used by | Does |
+|---|---|---|---|---|
+| `get-rules` | GET | `files` (string, comma-separated paths) | agent, MCP | Approved rules whose targets match |
+| `report-near-miss` | CREATE | `ruleCode`, `summary`, `ref` | MCP | Logs AI near miss event |
+| `propose-rule` | CREATE | `title`, `why`, `paths`, `sourceRef` | MCP, agent | Creates a **draft** (ai_proposal source) |
+| `list-lesson-sources` | GET | `since` (optional) | agent | Postmortems/incidents/reverts not yet drafted |
+| `read-lesson-source` | GET | `sourceRef` | agent | Returns text of a postmortem/issue for the agent to reason over |
+| `create-draft-rule` | CREATE | `title`, `why`, `paths`, `mustContain`, `mustNotContain`, `action`, `sourceRefs`, `owner` | agent | Validates + stores draft |
+| `explain-rule` | GET | `ruleCode` | agent | Rule card as text, with sources |
+
+Input types supported in examples: `string`, `number` (VERIFY `boolean`/arrays). Use comma-separated strings for lists.
+
+Agent prompt essentials (in `src/agent/prompt.txt`):
+- You turn lessons into **short, specific, checkable** rules. One rule = one mistake.
+- Always cite sources. Never approve. Prefer `must_contain` / `must_not_contain` checks on the narrowest file glob.
+- If a lesson can't be checked by text patterns, create the rule with `action: warn` and an empty check, and say so.
+
+## 7. Teamwork Graph
+
+- **Read (P0):** `api.asUser().requestTeamworkGraph(gql)` from backend functions to enrich rule cards (related work items, owner). GraphQL API, Preview.
+- **Write (P1):** publish approved rules so Rovo Search/Chat can find them. Plan: `graph:connector` module + `@forge/teamwork-graph` SDK, object type `atlassian:document` (VERIFY allowed types and whether a connector can describe our own app's data). If not feasible by end of day 2: skip write, keep read, and explain in the TWG bonus write-up.
+- Slack context is read **by Rovo** (Atlassian's Slack connector) — the app doesn't call Slack.
+
+## 8. Events / triggers (VERIFY names)
+
+| Source | Event (to verify) | Handler |
+|---|---|---|
+| Jira | `avi:jira:updated:issue` (status → Reopened, or incident resolved) | `onIssueUpdated` → lesson_sources |
+| Confluence | `avi:confluence:created:page` (label `postmortem`) | `onPageCreated` → lesson_sources |
+| Bitbucket | PR merged with title starting "Revert" | `onPullRequestFulfilled` → lesson_sources |
+| Bitbucket merge check | triggers `on-code-pushed`, `on-merge`, `on-reviewer-status-changed` | `runChecks` |
+
+Heavy work (history scan, many files) goes to a **Queue → consumer**, never inside a UI resolver.
+
+## 9. Scopes (starting point — trim to what's used; VERIFY each)
+
+- Jira: `read:jira-work`, `write:jira-work`, `read:jira-user`
+- Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
+- Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck), `read:repository:bitbucket`, `write:pullrequest:bitbucket` (add reviewer)
+- Storage: `storage:app`
+- Teamwork Graph: VERIFY required scope(s)
+- External fetch (only if option B bridge): web trigger domain in `permissions.external.fetch.backend`
+
+## 10. Degradation matrix (judge-proofing)
+
+| Missing on judge site | Behaviour |
+|---|---|
+| Bitbucket not connected | Rules still drafted/approved; library shows "Connect Bitbucket to enforce checks"; `get_rules` via MCP still works |
+| Rovo off | Library + manual rule creation + PR checks still work; agent features show an explanation |
+| External MCP not enabled | Admin page shows exact enable steps; rules still available to Rovo agents in Studio |
+| TWG write unavailable | Rules stored in Forge SQL only; banner in admin page |
+| Slack not connected | No Slack features; nothing breaks |
+
+## 11. Testing
+
+- Unit (vitest): check engine (globs, regex, added-lines parsing, file fetch mock), rule validation, near-miss detection.
+- Integration (manual script in `docs/BUILD_PLAN.md`): seed → draft via agent → approve → PR fails → fix → PR passes → near miss counted → MCP get_rules from Claude Code.
+- Fresh-site rehearsal before submission.
