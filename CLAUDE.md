@@ -45,7 +45,7 @@ manifest.yml              # real manifest (start from docs/manifest.draft.yml)
 src/
   index.js                # function exports (handlers)
   actions/                # Rovo + MCP action handlers (get_rules, report_near_miss, propose_rule, create_draft_rule, ...)
-  checks/                 # check engine (glob + must/must-not contain), pure + unit-tested
+  checks/                 # check engine (glob + must/must-not contain), rule validation (validateRule.js), pure + unit-tested
   db/                     # Forge SQL schema, migrations, queries
   graph/                  # Teamwork Graph read (requestTeamworkGraph) + write (graph:connector / @forge/teamwork-graph)
   triggers/               # Jira / Confluence / Bitbucket event handlers
