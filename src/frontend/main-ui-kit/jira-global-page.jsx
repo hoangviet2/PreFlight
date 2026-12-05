@@ -13,6 +13,8 @@ import ForgeReconciler, {
   Text,
   TextArea,
   Textfield,
+  UserPicker,
+  useProductContext,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { RuleCard } from '../../shared/RuleCard';
@@ -71,9 +73,10 @@ const NewRuleForm = ({ onSaved, onCancel }) => {
   const [form, setForm] = useState({ action: 'warn' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const accountId = useProductContext()?.accountId;
   const save = async () => {
     setSaving(true);
-    const res = await invoke('createRule', { title: form.title, why: form.why, ...checkPayload(form) });
+    const res = await invoke('createRule', { title: form.title, why: form.why, ownerAccount: form.ownerAccount, ...checkPayload(form) });
     setSaving(false);
     if (res.errors) return setErrors(errorsByField(res.errors));
     if (res.error) return setErrors({ form: [res.error] });
@@ -89,6 +92,10 @@ const NewRuleForm = ({ onSaved, onCancel }) => {
       </Stack>
       <Area name="why" label="Why" form={form} setForm={setForm} errors={errors} />
       <CheckFields form={form} setForm={setForm} errors={errors} />
+      {/* Mounted once the context loads so defaultValue shows the creator; unpicked, the resolver uses the caller. */}
+      {accountId && (
+        <UserPicker name="owner" label="Owner" defaultValue={accountId} onChange={(u) => setForm({ ...form, ownerAccount: u?.id })} />
+      )}
       <FieldErrors messages={errors.form} />
       <ButtonGroup>
         <Button appearance="primary" onClick={save} isDisabled={saving}>Save draft</Button>
@@ -136,6 +143,27 @@ const DraftActions = ({ rule, onChanged }) => {
           </>
         )}
       </ButtonGroup>
+    </Stack>
+  );
+};
+
+const OwnerControl = ({ rule, onChanged }) => {
+  const [owner, setOwner] = useState(rule.ownerAccount);
+  const [error, setError] = useState();
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const res = await invoke('setOwner', { id: rule.id, ownerAccount: owner });
+    setBusy(false);
+    if (res.error) return setError(res.error);
+    setError(undefined);
+    onChanged();
+  };
+  return (
+    <Stack space="space.050">
+      <UserPicker name={`owner-${rule.id}`} label="Change owner" defaultValue={rule.ownerAccount ?? undefined} onChange={(u) => setOwner(u?.id)} />
+      <FieldErrors messages={error && [error]} />
+      <Button isDisabled={busy || !owner || owner === rule.ownerAccount} onClick={save}>Save owner</Button>
     </Stack>
   );
 };
@@ -192,12 +220,13 @@ const App = () => {
   const [filter, setFilter] = useState(undefined);
   const [state, setState] = useState({ loading: true });
   const [creating, setCreating] = useState(false);
+  const accountId = useProductContext()?.accountId;
 
   const load = async () => {
     setState({ loading: true });
     try {
       const res = await invoke('listRules', { status: filter });
-      setState(res.error ? { error: res.error } : { rules: res.rules });
+      setState(res.error ? { error: res.error } : { rules: res.rules, isAdmin: res.isAdmin });
     } catch {
       setState({ error: 'Could not load rules.' });
     }
@@ -230,6 +259,7 @@ const App = () => {
         {state.rules.map((r) => (
           <RuleCard key={r.id} rule={r}>
             {r.status === 'draft' && <DraftActions rule={r} onChanged={load} />}
+            {(state.isAdmin || (accountId && r.ownerAccount === accountId)) && <OwnerControl rule={r} onChanged={load} />}
           </RuleCard>
         ))}
       </Stack>

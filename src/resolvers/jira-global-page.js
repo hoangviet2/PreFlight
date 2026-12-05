@@ -35,7 +35,9 @@ resolver.define(
   safe(async ({ payload }) => {
     const status = STATUSES.includes(payload?.status) ? payload.status : undefined;
     const rows = await listRules({ status });
-    return { rules: await Promise.all(rows.map((r) => getRuleById(r.id))) };
+    const rules = await Promise.all(rows.map((r) => getRuleById(r.id)));
+    // Lets the page offer "Change owner" only to those setOwner accepts.
+    return { rules, isAdmin: await isJiraAdmin() };
   }),
 );
 
@@ -53,6 +55,7 @@ resolver.define(
       targets: r.paths.map((pathGlob) => ({ pathGlob })),
       sources: [{ sourceType: 'manual', sourceRef: 'Preflight rules page' }],
       createdBy: context.accountId,
+      ownerAccount: typeof payload?.ownerAccount === 'string' && payload.ownerAccount ? payload.ownerAccount : context.accountId,
     });
     return { rule };
   }),
@@ -89,6 +92,21 @@ resolver.define(
     const found = await draftOrError(payload?.id);
     if (found.error) return found;
     return { rule: await updateRule(found.rule.id, { status: 'rejected' }) };
+  }),
+);
+
+// Any status: the merge check reads the owner of approved rules. Only the current owner or a Jira admin.
+resolver.define(
+  'setOwner',
+  safe(async ({ payload, context }) => {
+    const { id, ownerAccount } = payload ?? {};
+    if (typeof id !== 'string' || !id) return { error: 'Missing rule id.' };
+    if (typeof ownerAccount !== 'string' || !ownerAccount) return { error: 'Pick an owner.' };
+    const rule = await getRuleById(id);
+    if (!rule) return { error: 'Rule not found.' };
+    if (rule.ownerAccount !== context.accountId && !(await isJiraAdmin()))
+      return { error: 'Only the rule owner or a Jira admin can change the owner.', forbidden: true };
+    return { rule: await updateRule(id, { ownerAccount }) };
   }),
 );
 

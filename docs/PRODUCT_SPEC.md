@@ -76,12 +76,13 @@ Priority: **P0** = must ship for submission · **P1** = ship if on schedule · *
 
 ### F3. Approve rules (P0)
 - As an owner, I approve / edit / reject drafts in one click — on the Jira issue (issue panel) and in **batch** on the library page ("Approve 12 in 2 minutes").
+- A rule created on the rules page is owned by its creator by default; the creator can pick another owner on create, and the current owner or a Jira admin can change it later ("Change owner").
 - AC: approval records who/when; edited checks are validated (regex compiles, glob valid) before saving.
 
 ### F4. Check engine on pull requests (P0)
 - As Dan, when I open or update a PR in Bitbucket, Preflight evaluates approved rules whose targets match changed files.
 - The **PR card** shows: matching rules, pass/fail per rule with the exact reason ("line 42: new request without Idempotency-Key"), sources, owner, checklist, buttons (Add owner as reviewer, Acknowledge, Ask Preflight).
-- The **custom merge check** blocks merge when a `block` rule fails, until the owner approves the PR or someone acknowledges with a reason. (Built: owner approval lifts it; acknowledge is a follow-up. If Preflight can't check, the merge passes.)
+- The **custom merge check** blocks merge when a `block` rule fails, until the owner approves the PR or someone acknowledges with a reason. (Built: owner approval lifts it, matched by Atlassian account id, which Jira and Bitbucket share; acknowledge is a follow-up. If Preflight can't check, the merge passes.)
 - AC: evaluation < 5 s for a PR with ≤ 50 changed files; results are explainable; failures logged as events.
 
 ### F5. MCP tools for AI coding assistants (P0: get_rules · P1: report_near_miss, propose_rule)
