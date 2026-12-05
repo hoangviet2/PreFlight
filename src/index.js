@@ -13,3 +13,4 @@ export const jobsHandler = async (event) => {
 };
 
 export { getRules } from './actions/getRules.js';
+export { rulesWebtrigger } from './bridge/webtrigger.js';
