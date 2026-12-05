@@ -21,9 +21,13 @@ beforeEach(() => {
   requestBitbucket.mockReset();
 });
 
-test('getPullRequest returns the source commit hash', async () => {
-  requestBitbucket.mockResolvedValue(res({ source: { commit: { hash: 'abc123' } } }));
-  expect(await getPullRequest('ws', 'repo', 7)).toEqual({ ok: true, sourceCommit: 'abc123' });
+test('getPullRequest returns the source commit hash and approvers', async () => {
+  const participants = [
+    { approved: true, user: { account_id: 'a1' } },
+    { approved: false, user: { account_id: 'a2' } },
+  ];
+  requestBitbucket.mockResolvedValue(res({ source: { commit: { hash: 'abc123' } }, participants }));
+  expect(await getPullRequest('ws', 'repo', 7)).toEqual({ ok: true, sourceCommit: 'abc123', approvers: ['a1'] });
   expect(requestBitbucket.mock.calls[0][0].value).toBe('/2.0/repositories/ws/repo/pullrequests/7');
 });
 
