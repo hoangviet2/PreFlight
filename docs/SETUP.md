@@ -98,7 +98,7 @@ forge skills install --agent claude   # already done; re-run to update. `forge s
 It wrote:
 
 - `.mcp.json` with two MCP servers, no authentication needed:
-  - `forge` — `https://mcp.atlassian.com/v1/forge/mcp`: `forge-development-guide`, `forge-ui-kit-developer-guide`, `forge-modules-list`, `forge-app-manifest-guide`, `search-forge-docs`.
+  - `forge` — `https://mcp.atlassian.com/v1/forge/mcp`: `forge-development-guide`, `forge-ui-kit-developer-guide`, `list-forge-modules`, `forge-app-manifest-guide`, `search-forge-docs`.
   - `ads-mcp` — `https://mcp.atlassian.com/v1/ads/public/mcp`: Atlassian Design System components, tokens and icons. Use it for every UI ticket.
 - `.claude/skills/forge-*`: `forge-app-builder`, `forge-app-review`, `forge-connector`, `forge-cost-optimizer`, `forge-debugger`, `forge-onboarding`, `forge-security-review`.
 
