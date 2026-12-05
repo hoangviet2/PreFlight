@@ -44,6 +44,20 @@ modules:
       name: Preflight
       tools:
         - get-rules
+  rovo:agent:
+    - key: preflight-agent
+      name: Preflight
+      description: Turns Jira incidents and reopened bugs into draft Preflight rules with simple checks.
+      prompt: resource:agent-prompt;prompt.txt
+      conversationStarters:
+        - Which lessons have no rule yet?
+        - Draft a rule from an incident
+      actions:
+        - get-rules
+        - list-lesson-sources
+        - read-lesson-source
+        - create-draft-rule
+        - explain-rule
   action:
     - key: get-rules
       name: Get rules
@@ -56,6 +70,85 @@ modules:
           type: string
           required: true
           description: Comma-separated repo-relative file paths
+    - key: list-lesson-sources
+      name: List lesson sources
+      function: listLessonSources
+      actionVerb: GET
+      description: Lists Jira incidents and reopened bugs that have no Preflight rule yet.
+      inputs:
+        since:
+          title: Since
+          type: string
+          required: false
+          description: Only issues updated on or after this date (YYYY-MM-DD)
+    - key: read-lesson-source
+      name: Read lesson source
+      function: readLessonSource
+      actionVerb: GET
+      description: Returns the summary and description text of a Jira issue so the agent can draft a rule from it.
+      inputs:
+        sourceRef:
+          title: Source
+          type: string
+          required: true
+          description: Jira issue key, e.g. OPS-12
+    - key: create-draft-rule
+      name: Create draft rule
+      function: createDraftRule
+      actionVerb: CREATE
+      description: Validates and stores a draft Preflight rule. A human owner must approve it.
+      inputs:
+        title:
+          title: Title
+          type: string
+          required: true
+          description: Short, specific rule title
+        why:
+          title: Why
+          type: string
+          required: true
+          description: The lesson behind the rule
+        paths:
+          title: Paths
+          type: string
+          required: true
+          description: Comma-separated file globs the rule applies to
+        mustContain:
+          title: Must contain
+          type: string
+          required: false
+          description: Comma-separated regex patterns that matching files must contain
+        mustNotContain:
+          title: Must not contain
+          type: string
+          required: false
+          description: Comma-separated regex patterns that matching files must not contain
+        action:
+          title: Action
+          type: string
+          required: false
+          description: warn or block (default warn)
+        sourceRefs:
+          title: Sources
+          type: string
+          required: true
+          description: Comma-separated Jira issue keys the rule comes from
+        owner:
+          title: Owner
+          type: string
+          required: false
+          description: Atlassian account id of the rule owner
+    - key: explain-rule
+      name: Explain rule
+      function: explainRule
+      actionVerb: GET
+      description: Returns a Preflight rule as text with its why, sources, owner and check.
+      inputs:
+        ruleCode:
+          title: Rule code
+          type: string
+          required: true
+          description: Rule code, e.g. PF-1A2B3C
   function:
     - key: onLifecycle
       handler: index.onLifecycle
@@ -64,6 +157,14 @@ modules:
       timeoutSeconds: 900
     - key: getRules
       handler: index.getRules
+    - key: listLessonSources
+      handler: index.listLessonSources
+    - key: readLessonSource
+      handler: index.readLessonSource
+    - key: createDraftRule
+      handler: index.createDraftRule
+    - key: explainRule
+      handler: index.explainRule
     - key: rulesWebtrigger
       handler: index.rulesWebtrigger
     - key: resolver
@@ -78,6 +179,8 @@ permissions:
     - write:jira-work
     - storage:app
 resources:
+  - key: agent-prompt
+    path: src/agent
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
     entry:

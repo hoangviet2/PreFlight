@@ -157,7 +157,7 @@ PR card: `resolvers/bitbucket-pr-card.js` in the Bitbucket app (`getPrChecks`) r
 
 Merge check returns `{ success: boolean, message?: string }`; `success: false` blocks the merge, and a thrown exception counts as a failure (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Response payload").
 
-Merge check: `merge-check.js` in the Bitbucket app ("Preflight rules", triggers `on-merge` and `on-reviewer-status-changed`) reads workspace/repo/PR ids from the event only and reuses the card's `evaluatePr`. It blocks when a `block` rule has outcome `FAIL`, unless the rule's `ownerAccount` approved the PR (`getPullRequest` returns `approvers`). The message lists `<code> <title>: <first reason>`, capped at 1000 chars. It posts one `hit` per blocking rule (failures swallowed). Any degraded path (bridge error, PR too large, Bitbucket failure, exception, 4.5 s timeout) passes with a "couldn't check" message, so a broken bridge never freezes merges.
+Merge check: `merge-check.js` in the Bitbucket app ("Preflight rules", triggers `on-merge` and `on-reviewer-status-changed`) reads workspace/repo/PR ids from the event only and reuses the card's `evaluatePr`. It blocks when a `block` rule has outcome `FAIL`, unless the rule's `ownerAccount` approved the PR (`getPullRequest` returns `approvers`). Rules-page rules default `ownerAccount` to the creator (`createRule`), and `setOwner` changes it on any status, only for the current owner or a Jira admin (`isJiraAdmin`); the page shows "Change owner" only to them. The Jira `context.accountId` and Bitbucket `participants[].user.account_id` are both the Atlassian account id, so no mapping is needed (**VERIFY**: not confirmed in Forge docs yet). The message lists `<code> <title>: <first reason>`, capped at 1000 chars. It posts one `hit` per blocking rule (failures swallowed). Any degraded path (bridge error, PR too large, Bitbucket failure, exception, 4.5 s timeout) passes with a "couldn't check" message, so a broken bridge never freezes merges.
 
 ## 6. Actions (Rovo agent + MCP tools)
 
@@ -172,6 +172,8 @@ Merge check: `merge-check.js` in the Bitbucket app ("Preflight rules", triggers 
 | `read-lesson-source` | GET | `sourceRef` | agent | Returns text of a postmortem/issue for the agent to reason over |
 | `create-draft-rule` | CREATE | `title`, `why`, `paths`, `mustContain`, `mustNotContain`, `action`, `sourceRefs`, `owner` | agent | Validates + stores draft |
 | `explain-rule` | GET | `ruleCode` | agent | Rule card as text, with sources |
+
+Lesson sources are Jira-only for now: `list-lesson-sources` searches incidents and reopened bugs (falling back to plain bug queries on sites without them) and skips keys already cited by a rule; `read-lesson-source` takes a Jira issue key. Confluence, Slack and reverted PRs come later.
 
 Input types: `string`, `integer`, `number`, `boolean`; no arrays (https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/). Use comma-separated strings for lists.
 
@@ -205,6 +207,7 @@ Jira app (root `manifest.yml`):
 - Declared now: `read:jira-work` (the bridge settings resolver calls `GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the user, so only Jira admins see the URL and secret; `forge lint` names this scope; the demo-data admin page also uses it for project search and JQL search), `write:jira-work` (demo-data admin page creates and deletes the `preflight-demo` issues as the user via `POST`/`DELETE /rest/api/3/issue`), `storage:app` (`@forge/kvs` `setSecret` stores the per-install bridge secret)
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
 - Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
+- `read:jira-work` also covers the agent's lesson actions (`list-lesson-sources` JQL search and `read-lesson-source` issue read, both `asUser`).
 - `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
 - No external fetch.
 

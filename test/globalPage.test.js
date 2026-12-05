@@ -49,6 +49,36 @@ describe('global page resolvers', () => {
     const res = await handler.createRule({ payload: valid, context });
     expect(res.rule.check).toEqual({ files: ['src/**'], must_contain: ['x'], must_not_contain: [], action: 'warn' });
     expect(res.rule.createdBy).toBe('ctx-user');
+    expect(res.rule.ownerAccount).toBe('ctx-user');
+  });
+
+  test('create uses the picked owner', async () => {
+    const res = await handler.createRule({ payload: { ...valid, ownerAccount: 'picked' }, context });
+    expect(res.rule.ownerAccount).toBe('picked');
+  });
+
+  test('setOwner updates the owner on any status and rejects bad input', async () => {
+    db.getRuleById.mockResolvedValue({ id: 'r1', status: 'approved', ownerAccount: 'ctx-user' });
+    expect(await handler.setOwner({ payload: { id: 'r1', ownerAccount: 'new' }, context })).toEqual({ rule: { id: 'r1', ownerAccount: 'new' } });
+    expect((await handler.setOwner({ payload: { id: 'r1', ownerAccount: '' }, context })).error).toBeTruthy();
+    db.getRuleById.mockResolvedValue(null);
+    expect(await handler.setOwner({ payload: { id: 'x', ownerAccount: 'new' }, context })).toEqual({ error: 'Rule not found.' });
+    expect(db.updateRule).toHaveBeenCalledTimes(1);
+  });
+
+  test('setOwner refuses non-owners unless they are Jira admins', async () => {
+    db.getRuleById.mockResolvedValue({ id: 'r1', status: 'approved', ownerAccount: 'someone-else' });
+    admin(false);
+    const res = await handler.setOwner({ payload: { id: 'r1', ownerAccount: 'ctx-user' }, context });
+    expect(res).toMatchObject({ forbidden: true, error: 'Only the rule owner or a Jira admin can change the owner.' });
+    expect(db.updateRule).not.toHaveBeenCalled();
+    admin(true);
+    expect((await handler.setOwner({ payload: { id: 'r1', ownerAccount: 'ctx-user' }, context })).rule.ownerAccount).toBe('ctx-user');
+  });
+
+  test('listRules reports whether the caller is a Jira admin', async () => {
+    admin(true);
+    expect(await handler.listRules({ payload: {}, context })).toEqual({ rules: [], isAdmin: true });
   });
 
   test('approve uses context accountId and a timestamp, ignoring the payload', async () => {
