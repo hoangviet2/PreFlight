@@ -8,14 +8,8 @@ const RANK = { PASS: 0, WARN: 1, FAIL: 2, ERROR: 3 };
 const TOO_LARGE = 'This PR is too large for Preflight to check (over 50 files or very large files)';
 const ERROR = 'Preflight could not check this PR right now. Try again in a moment.';
 
-export async function getPrChecks(context) {
-  // Ids come only from the Forge context, never the payload.
-  const ext = context?.extension ?? {};
-  const workspace = ext.workspace?.uuid;
-  const repo = ext.repository?.uuid;
-  const prId = ext.pullRequest?.id;
-  if (!workspace || !repo || !prId) return { status: 'error', message: ERROR };
-
+// Shared by the PR card and the merge check: one worst outcome per matching rule.
+export async function evaluatePr(workspace, repo, prId) {
   const bridge = await getBridgedRules();
   if (!bridge.ok && !bridge.rules.length) return { status: 'error', message: bridge.message };
   const warning = bridge.ok ? undefined : bridge.message;
@@ -51,6 +45,20 @@ export async function getPrChecks(context) {
     })
     .filter(Boolean)
     .sort((a, b) => RANK[b.outcome] - RANK[a.outcome]);
+  return { status: 'ok', rules, pr, warning };
+}
+
+export async function getPrChecks(context) {
+  // Ids come only from the Forge context, never the payload.
+  const ext = context?.extension ?? {};
+  const workspace = ext.workspace?.uuid;
+  const repo = ext.repository?.uuid;
+  const prId = ext.pullRequest?.id;
+  if (!workspace || !repo || !prId) return { status: 'error', message: ERROR };
+
+  const evaluated = await evaluatePr(workspace, repo, prId);
+  if (evaluated.status !== 'ok') return evaluated;
+  const { rules, pr, warning } = evaluated;
   if (!rules.length) return { status: 'empty', message: warning };
 
   const ref = `${repo}/pr/${prId}@${pr.sourceCommit}`;

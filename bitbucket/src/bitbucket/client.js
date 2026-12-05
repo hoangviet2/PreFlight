@@ -47,7 +47,8 @@ export async function getPullRequest(workspace, repo, prId) {
     true,
   );
   if (!r.ok) return r;
-  return { ok: true, sourceCommit: r.body?.source?.commit?.hash };
+  const approvers = (r.body?.participants ?? []).filter((p) => p.approved).map((p) => p.user?.account_id);
+  return { ok: true, sourceCommit: r.body?.source?.commit?.hash, approvers };
 }
 
 export async function getDiffstat(workspace, repo, prId) {
