@@ -167,7 +167,7 @@ Agent prompt essentials (in `src/agent/prompt.txt`):
 ## 7. Teamwork Graph
 
 - **Read (P0):** `api.asUser().requestTeamworkGraph(gql)` from backend functions to enrich rule cards (related work items, owner). GraphQL API, Preview.
-- **Write (P1):** publish approved rules so Rovo Search/Chat can find them. Plan: `graph:connector` module + `@forge/teamwork-graph` SDK, object type `atlassian:document` (VERIFY: docs list a "Document" connector object type (https://developer.atlassian.com/platform/teamwork-graph/querying-ingested-data/) but the search did not return its exact identifier; whether a connector can describe our own app's data is a live-site spike, RISK_CHECKS step 2). If not feasible by end of day 2: skip write, keep read, and explain in the TWG bonus write-up.
+- **Write (P1):** publish approved rules so Rovo Search/Chat can find them. Plan: `graph:connector` module + `@forge/teamwork-graph` SDK, object type `atlassian:document` (VERIFY: connectors can ingest documents (https://developer.atlassian.com/platform/teamwork-graph/connector-reference/overview/) but the docs search did not return the exact object type id; whether a connector can describe our own app's data is a live-site spike, RISK_CHECKS step 2). If not feasible by end of day 2: skip write, keep read, and explain in the TWG bonus write-up.
 - Slack context is read **by Rovo** (Atlassian's Slack connector) — the app doesn't call Slack.
 
 ## 8. Events / triggers
