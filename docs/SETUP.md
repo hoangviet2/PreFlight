@@ -226,14 +226,17 @@ forge variables set --encrypt SLACK_BOT_TOKEN xoxb-...
 
 - [ ] Rovo is active (included in `forge site provision` sites).
 - [ ] Open Rovo chat → Agents → find **Preflight** after deploying the `rovo:agent` module.
-- [ ] **External MCP** (to call Preflight's tools from Claude Code): an org/site admin must enable it in **Atlassian Administration → Apps → Sites → your site → Connected apps → Preflight → turn on the tools**. External exposure is **off by default** and set per site.
-- [ ] Connect Claude Code to Preflight's MCP tools (VERIFY exact URL in RISK_CHECKS step 4):
-
-```bash
-# appId = the UUID part of app.id in manifest.yml (after ari:cloud:ecosystem::app/)
-claude mcp add --transport http preflight https://mcp.atlassian.com/forge/<appId>
-# Claude Code opens an OAuth consent screen: pick the site, review tools, approve.
-```
+- [ ] **External MCP** (call Preflight's tools from Claude Code). External exposure is **off by default** and set per site. Steps, in order (same as RISK_CHECKS step 4; the URL is still to be confirmed there):
+  1. `forge deploy`
+  2. `forge install` (pick the dev site)
+  3. Org/site admin: **Atlassian Administration → Apps → Sites → your site → Connected apps → Preflight → turn on the tools**.
+  4. Connect Claude Code:
+     ```bash
+     # appId = the UUID part of app.id in manifest.yml (after ari:cloud:ecosystem::app/)
+     claude mcp add --transport http preflight https://mcp.atlassian.com/forge/<appId>
+     # Claude Code opens an OAuth consent screen: pick the site, review tools, approve.
+     ```
+  5. In Claude Code, call the `get_rules` tool.
 
 ---
 
