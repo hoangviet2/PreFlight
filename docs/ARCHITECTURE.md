@@ -52,6 +52,8 @@ Options, in order of preference:
 
 **Decision: B.** `src/bridge/webtrigger.js` (Jira side) returns approved rules; `src/bridge/fetchRules.js` (Bitbucket side) fetches, verifies and caches them. Requests and responses are HMAC-SHA256 signed over `timestamp.body` with a 5-minute replay window. URL and secret come from Forge variables, not a settings page. C stays the manual fallback.
 
+Events: the same `rules-bridge` trigger accepts a signed `POST` with `{ events: [{ ruleCode, type, ref }] }` (`postRuleEvents` on the Bitbucket side). Any violation rejects the whole request with 400: 1-50 events, `type` in `shown|hit|pass_after_hit|acknowledged`, `ruleCode` 1-64 chars, `ref` 1-200 chars; unknown keys are ignored. `actor_type` is always set server-side to `system`. Unknown rule codes are skipped; a row with the same `(rule_id, type, ref)` is not inserted again (`addRuleEventOnce`). Returns signed `{ inserted }`.
+
 ## 4. Data model (Forge SQL, MySQL dialect)
 
 ```sql
@@ -147,7 +149,7 @@ Bitbucket REST (via `api.asApp().requestBitbucket(route\`...\`)`):
 
 Client: `src/bitbucket/client.js` (typed `{ ok, ... }` results, never throws, 10 s timeout, caps above). `src/bitbucket/parseDiff.js` turns the diff into `[{ path, addedLines: [{ line, text }] }]` (new-file line numbers; deleted and binary files omitted).
 
-PR card: `src/resolvers/bitbucket-pr-card.js` (`getPrChecks`) reads workspace/repo/PR id from the Forge context only, then bridge rules (`getBridgedRules`) → client (PR, diffstat, diff, file at source commit) → `evaluateRules`, and returns one worst outcome per matching rule. The 008 client only uses `asApp` (`requestBitbucket` from a resolver), so the card reads PR content as the app; it only shows rule results, never raw file content.
+PR card: `src/resolvers/bitbucket-pr-card.js` (`getPrChecks`) reads workspace/repo/PR id from the Forge context only, then bridge rules (`getBridgedRules`) → client (PR, diffstat, diff, file at source commit) → `evaluateRules`, and returns one worst outcome per matching rule. The 008 client only uses `asApp` (`requestBitbucket` from a resolver), so the card reads PR content as the app; it only shows rule results, never raw file content. On an `ok` card it posts a `shown` event per rule and a `hit` per non-PASS rule with `ref = <repoUuid>/pr/<prId>@<sourceCommit>`; failures are swallowed. `pass_after_hit` is not emitted by the stateless card: `computeNearMisses` (`src/checks/nearMiss.js`) derives it from a hit at one commit followed by a hit-free `shown` at a later commit.
 
 Merge check returns `{ success: boolean, message?: string }`; `success: false` blocks the merge, and a thrown exception counts as a failure (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Response payload").
 

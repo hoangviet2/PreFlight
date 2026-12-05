@@ -82,6 +82,11 @@ export async function getRuleById(id) {
   };
 }
 
+export async function getRuleByCode(code) {
+  const [row] = await query('SELECT * FROM rules WHERE code = ?', code);
+  return row ? toRule(row) : null;
+}
+
 export async function listRules({ status } = {}) {
   const rows = status
     ? await query('SELECT * FROM rules WHERE status = ? ORDER BY created_at DESC', status)
@@ -114,6 +119,19 @@ export async function addRuleEvent(event) {
     createdAt,
   );
   return { ...event, id, createdAt };
+}
+
+// Skips the insert when the same (rule_id, type, ref) is already stored. Returns true when inserted.
+export async function addRuleEventOnce(event) {
+  const [dup] = await query(
+    'SELECT id FROM rule_events WHERE rule_id = ? AND type = ? AND ref = ? LIMIT 1',
+    event.ruleId,
+    event.type,
+    event.ref,
+  );
+  if (dup) return false;
+  await addRuleEvent(event);
+  return true;
 }
 
 export async function listRuleEvents(ruleId) {
