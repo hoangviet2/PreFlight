@@ -81,7 +81,7 @@ Priority: **P0** = must ship for submission · **P1** = ship if on schedule · *
 ### F4. Check engine on pull requests (P0)
 - As Dan, when I open or update a PR in Bitbucket, Preflight evaluates approved rules whose targets match changed files.
 - The **PR card** shows: matching rules, pass/fail per rule with the exact reason ("line 42: new request without Idempotency-Key"), sources, owner, checklist, buttons (Add owner as reviewer, Acknowledge, Ask Preflight).
-- The **custom merge check** blocks merge when a `block` rule fails, until the owner approves the PR or someone acknowledges with a reason.
+- The **custom merge check** blocks merge when a `block` rule fails, until the owner approves the PR or someone acknowledges with a reason. (Built: owner approval lifts it; acknowledge is a follow-up. If Preflight can't check, the merge passes.)
 - AC: evaluation < 5 s for a PR with ≤ 50 changed files; results are explainable; failures logged as events.
 
 ### F5. MCP tools for AI coding assistants (P0: get_rules · P1: report_near_miss, propose_rule)
