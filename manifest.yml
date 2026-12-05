@@ -24,6 +24,11 @@ modules:
     - key: jobs-consumer
       queue: preflight-jobs
       function: jobsHandler
+  webtrigger:
+    - key: rules-bridge
+      function: rulesWebtrigger
+      response:
+        type: dynamic
   sql:
     - key: main
       engine: mysql
@@ -52,6 +57,8 @@ modules:
       timeoutSeconds: 900
     - key: getRules
       handler: index.getRules
+    - key: rulesWebtrigger
+      handler: index.rulesWebtrigger
     - key: resolver
       handler: jira-global-page.handler
     - key: resolver-2
@@ -60,6 +67,11 @@ permissions:
   scopes:
     - read:pullrequest:bitbucket
     - read:repository:bitbucket
+    - storage:app
+  external:
+    fetch:
+      backend:
+        - address: '*.hello.atlassian-dev.net'
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit

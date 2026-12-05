@@ -50,7 +50,7 @@ Result: ______  Decision: ______
 **Pass B:** separate storage → build the **web trigger bridge** (ARCHITECTURE section 3, option B). Spike it: Jira-side `webtrigger` returns JSON; Bitbucket-side fetch with egress permission works.
 **Fallback C:** rules exported to `.preflight/rules.yml` in the repo.
 
-Result: ______  Decision (A/B/C): ______
+Result: ______  Decision (A/B/C): **B** (signed web trigger bridge, `src/bridge/`)
 
 ---
 
@@ -104,7 +104,7 @@ Result: ______
 |---|---|---|---|
 | 1 Novelty | | | |
 | 2 TWG | | | |
-| 3 Jira + Bitbucket | | | |
+| 3 Jira + Bitbucket | | B | Build web trigger bridge |
 | 4 MCP | | | |
 | 5 Slack | | | |
 | 6 Agent drafting | | | |
