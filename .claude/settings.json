@@ -1,0 +1,21 @@
+{
+  "extraKnownMarketplaces": {
+    "taste-skill": {
+      "source": {
+        "source": "github",
+        "repo": "Leonxlnx/taste-skill"
+      }
+    },
+    "apple-design-skill": {
+      "source": {
+        "source": "github",
+        "repo": "dickwu/apple-design-skill"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "taste-skill@taste-skill": true,
+    "apple-design@apple-design-skill": true,
+    "frontend-design@anthropic-plugin-directory": true
+  }
+}

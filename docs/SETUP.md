@@ -16,18 +16,20 @@ Follow top to bottom. Expect ~60–90 minutes the first time. Tick each box.
 
 ## 1. Install Node.js
 
-- Forge needs **Node.js 20+**. The Forge MCP proxy needs **Node.js 22+**, so **install Node 22 LTS**.
+- Forge CLI 16 needs **Node.js ^22.23.4, ^24.22.1 or >=26.12.1** (older 22.x, e.g. 22.20, fails with "Unsupported Node.js version"). The repo pins **Node 26** in `.nvmrc`.
+- On Node 26 every `forge` command prints "Forge CLI supports Node.js 22.x or 24.x" — a warning only, commands still work.
 
 ```bash
-node --version   # must print v22.x (or at least v20.x)
+node --version   # must print v26.x
 npm --version
 ```
 
 Recommended: install via `nvm` so you can switch versions:
 
 ```bash
-nvm install 22
-nvm use 22
+nvm install   # reads .nvmrc
+nvm use
+nvm alias default 26   # so new terminals (and Claude Code's shell) don't fall back to an old 22.x
 ```
 
 ---
@@ -44,6 +46,7 @@ Create an API token at https://id.atlassian.com/manage/api-tokens, then:
 ```bash
 forge login
 # enter your Atlassian email and the API token
+forge whoami   # should print your name and account ID
 ```
 
 Optional, to reduce noise:
@@ -64,6 +67,8 @@ forge site provision
 
 This creates a dev site with **Jira, Confluence, Jira Service Management, Rovo (Enterprise), Studio and demo data**. It lasts **90 days** and you can have **one active site**. Note the site URL, e.g. `your-name-dev.atlassian.net`.
 
+Our team's dev site is already provisioned; only provision a new one if you need your own.
+
 - [ ] Open the site in a browser and confirm Jira, Confluence and **Rovo** work.
 - [ ] In Jira, create a software project with key **PAY** (name "Payments"). The seeder expects it. (VERIFY in `docs/DEMO_DATA.md` if you change it.)
 - [ ] In Confluence, create a space with key **ENG** ("Engineering").
@@ -78,45 +83,84 @@ This creates a dev site with **Jira, Confluence, Jira Service Management, Rovo (
 
 ---
 
-## 5. Set up Claude Code with the Forge MCP server
+## 5. Set up Claude Code: Forge skills, MCP servers, TWG and design plugins
 
-The Forge MCP server gives Claude Code up-to-date Forge docs, module lists and manifest guidance. It needs **no authentication**.
+Everything in 5a and 5c is **already committed to the repo**. Each collaborator only approves it on first launch, and installs TWG (5b) once.
+
+### 5a. Forge skills and MCP servers (committed)
+
+Installed with the Forge CLI at project scope:
 
 ```bash
-claude mcp add --transport http forge https://mcp.atlassian.com/v1/forge/mcp
-claude mcp list   # should show "forge"
+forge skills install --agent claude   # already done; re-run to update. `forge skills status` to check
 ```
 
-Tools it provides include: `forge-development-guide`, `forge-ui-kit-developer-guide`, `forge-modules-list`, `forge-app-manifest-guide`, `search-forge-docs`.
+It wrote:
 
-**Tell Claude Code to use it** whenever touching `manifest.yml` or Forge APIs (already in `CLAUDE.md`).
+- `.mcp.json` with two MCP servers, no authentication needed:
+  - `forge` — `https://mcp.atlassian.com/v1/forge/mcp`: `forge-development-guide`, `forge-ui-kit-developer-guide`, `forge-modules-list`, `forge-app-manifest-guide`, `search-forge-docs`.
+  - `ads-mcp` — `https://mcp.atlassian.com/v1/ads/public/mcp`: Atlassian Design System components, tokens and icons. Use it for every UI ticket.
+- `.claude/skills/forge-*`: `forge-app-builder`, `forge-app-review`, `forge-connector`, `forge-cost-optimizer`, `forge-debugger`, `forge-onboarding`, `forge-security-review`.
 
-Note: the Forge MCP server does not run Forge CLI commands or touch files; Claude Code runs the CLI in your terminal.
+- [ ] Start `claude` in the repo and **approve** `forge` and `ads-mcp` when asked. `claude mcp list` should show both as connected (not "Pending approval").
+
+**Tell Claude Code to use them** whenever touching `manifest.yml` or Forge APIs (already in `CLAUDE.md`). The Forge MCP server does not run Forge CLI commands or touch files; Claude Code runs the CLI in your terminal.
+
+### 5b. Atlassian agent skills (Teamwork Graph CLI), per user
+
+Gives Claude Code the `twg` skills (`twg`, `twg-jira`, `twg-confluence`, `twg-engineering-work`, `twg-agentic-search`, `twg-code-review`, …). They install per user, so **every collaborator runs this once**. Install Claude Code first.
+
+Run it in a real terminal, not inside Claude Code: it opens a browser OAuth login that needs an interactive terminal. Leave `TWG_AGENT_DEFAULTS` unset.
+
+```bash
+curl -fsSL --retry 2 https://teamwork-graph.atlassian.com/cli/install | bash   # installs ~/.local/bin/twg
+twg doctor                          # verify auth, site (our dev site) and connectivity
+twg skills install --agent claude   # only if doctor says the Claude Code skills are missing
+```
+
+- Skills live in `~/.agents/skills/` and are linked into `~/.claude/skills/twg*`.
+- An upkeep job (launchd, every 12 minutes) keeps the CLI, auth and skills fresh; `twg doctor` shows its status.
+- Log in with the same site as Forge so Jira/Confluence/Bitbucket reads hit the dev site. A Bitbucket token is needed for `twg bb` commands.
+
+Repair later with `twg setup`. Docs: https://developer.atlassian.com/cloud/twg-cli/getting-started/installation/
+
+### 5c. Design plugins (committed)
+
+`.claude/settings.json` enables three plugins for everyone who opens the repo. Every UI or design ticket uses all three:
+
+| Plugin | Skill | Use it for |
+|---|---|---|
+| `taste-skill@taste-skill` | `taste-skill:design-taste-frontend` | Avoiding generic, templated UI: hierarchy, density, copy |
+| `apple-design@apple-design-skill` | `apple-design` | HIG-grade review: clarity, accessibility, dark mode, states |
+| `frontend-design@anthropic-plugin-directory` | `frontend-design:frontend-design` | Intentional visual direction for new screens |
+
+They guide decisions **inside** UI Kit and the Atlassian Design System (golden rule 3): the result must still look native to Jira and Bitbucket.
+
+- [ ] On first launch, trust the `taste-skill` and `apple-design-skill` marketplaces when Claude Code asks.
 
 ---
 
 ## 6. Create the app
 
-From the folder that will become the repo:
+The repo already exists (docs, factory, `.claude/`, `.mcp.json`). The app goes in the **repo root**, not a `preflight/` subfolder (ticket #2). Ask Claude Code to use the `forge-app-builder` skill for this.
 
 ```bash
+cd "$(mktemp -d)"
 forge create
 # Name: preflight
 # Template: pick a Jira UI Kit template (e.g. "jira-issue-panel" with UI Kit)
-cd preflight
 ```
 
 Then:
 
-1. Copy this doc pack in: `CLAUDE.md` at the root, everything else in `docs/`.
-2. Replace the generated `manifest.yml` modules step by step using `docs/manifest.draft.yml` as the guide. **Keep the `app.id` that `forge create` generated.**
-3. Add modules with the CLI when possible (it scaffolds handlers for you):
+1. Move the generated files (`manifest.yml`, `package.json`, `src/`, …) into the repo root. Don't overwrite `README.md`, `.gitignore` or anything already in the repo. **Keep the `app.id` that `forge create` generated.**
+2. Replace the generated `manifest.yml` modules step by step using `docs/manifest.draft.yml` as the guide. Add modules with the CLI when possible (it scaffolds handlers for you):
 
 ```bash
 forge module add   # pick product + module, e.g. Rovo → rovo:mcp
 ```
 
-4. Install dependencies we plan to use:
+3. Install dependencies we plan to use:
 
 ```bash
 npm install @forge/api @forge/react @forge/resolver @forge/sql @forge/events minimatch
@@ -124,11 +168,10 @@ npm install @forge/teamwork-graph         # only after RISK_CHECKS step 2 passes
 npm install --save-dev vitest eslint
 ```
 
-5. Initialise git and make the first commit:
+4. **Append** to `.gitignore` (never overwrite it: the factory's `/factory/jobs/` and `/.worktrees/` lines must stay), then commit:
 
 ```bash
-git init
-printf "node_modules/\n.env\n*.log\n" > .gitignore
+printf "node_modules/\n.env\n*.log\n" >> .gitignore
 git add . && git commit -m "Scaffold Preflight Forge app"
 ```
 
@@ -223,7 +266,10 @@ Then create the installation link:
 
 | Symptom | Try |
 |---|---|
-| `forge deploy` fails on manifest | `forge lint`; ask Claude Code to check with `forge-app-manifest-guide` |
+| "Unsupported Node.js version" | `nvm use` in the repo (Node 26 from `.nvmrc`); `nvm alias default 26` |
+| `forge` / `ads-mcp` tools missing in Claude Code | Approve them: restart `claude`, or check `claude mcp list` for "Pending approval" |
+| `twg` errors or stale skills | `twg doctor`, then `twg setup` |
+| `forge deploy` fails on manifest | `forge lint`; ask Claude Code to check with `forge-app-manifest-guide` or use the `forge-debugger` skill |
 | Function changes don't show | Is `forge tunnel` running? Did you deploy after a manifest change? |
 | 403 on an API call | Missing scope → add to manifest, `forge deploy`, `forge install --upgrade` |
 | Agent not visible in Rovo | Deployed + installed on that site? Rovo active? Check `forge logs` |
