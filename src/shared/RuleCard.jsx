@@ -26,7 +26,7 @@ export function formatRule(rule) {
 }
 
 const Field = ({ label, children }) => (
-  <Inline space="space.100">
+  <Inline space="space.100" shouldWrap>
     <Text weight="bold">{label}</Text>
     {children}
   </Inline>
@@ -37,7 +37,7 @@ export const RuleCard = ({ rule, children }) => {
   return (
     <Box xcss={cardStyle}>
       <Stack space="space.100">
-        <Inline space="space.100" alignBlock="center">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
           <Heading size="small">{f.title}</Heading>
           <Lozenge appearance={APPEARANCE[f.status] ?? 'default'}>{f.status}</Lozenge>
         </Inline>

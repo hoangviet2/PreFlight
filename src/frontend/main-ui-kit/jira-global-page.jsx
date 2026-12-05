@@ -189,7 +189,7 @@ const App = () => {
 
   return (
     <Stack space="space.200">
-      <Inline spread="space-between">
+      <Inline spread="space-between" shouldWrap>
         <ButtonGroup>
           {FILTERS.map((f) => (
             <Button key={f.label} appearance={f.value === filter ? 'primary' : 'default'} onClick={() => setFilter(f.value)}>
