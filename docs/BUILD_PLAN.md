@@ -44,7 +44,7 @@ Rule of thumb: **a polished small app beats an unfinished big one.** If a day sl
 - [ ] (If option B) web trigger bridge for rules
 
 ### Dec 9 (Wed) — PR card + merge check
-- [ ] `bitbucket:repoPullRequestCard`: matching rules, pass/fail reasons, sources, checklist
+- [x] `bitbucket:repoPullRequestCard`: matching rules, pass/fail reasons, sources, checklist
 - [ ] `bitbucket:mergeCheck`: block on failed `block` rules; acknowledge path
 - [ ] Event logging (shown/hit/pass_after_hit)
 

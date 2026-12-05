@@ -1,0 +1,85 @@
+import { beforeEach, expect, test, vi } from 'vitest';
+
+vi.mock('@forge/resolver', () => ({
+  default: class {
+    fns = {};
+    define(name, fn) {
+      this.fns[name] = fn;
+    }
+    getDefinitions() {
+      return this.fns;
+    }
+  },
+}));
+vi.mock('../src/bridge/fetchRules.js', () => ({ getBridgedRules: vi.fn() }));
+vi.mock('../src/bitbucket/client.js', () => ({
+  getPullRequest: vi.fn(),
+  getDiffstat: vi.fn(),
+  getDiff: vi.fn(),
+  getFileAtCommit: vi.fn(),
+}));
+
+const bridge = await import('../src/bridge/fetchRules.js');
+const bb = await import('../src/bitbucket/client.js');
+const { handler } = await import('../src/resolvers/bitbucket-pr-card.js');
+
+const context = { extension: { workspace: { uuid: '{ws}' }, repository: { uuid: '{repo}' }, pullRequest: { id: 7 } } };
+const rule = (code, files, extra) => ({ code, check: { action: 'block', files, ...extra } });
+const RULES = [
+  rule('PF-1', ['src/**'], { must_not_contain: ['TODO'] }),
+  rule('PF-2', ['src/**'], { must_not_contain: ['console\\.log'] }),
+  rule('PF-3', ['docs/**'], { must_not_contain: ['x'] }),
+];
+const DIFF = 'diff --git a/src/a.js b/src/a.js\n--- a/src/a.js\n+++ b/src/a.js\n@@ -1,0 +1,2 @@\n+ok\n+console.log(1)\n';
+const run = (payload = {}) => handler.getPrChecks({ payload, context });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  bridge.getBridgedRules.mockResolvedValue({ ok: true, rules: RULES });
+  bb.getPullRequest.mockResolvedValue({ ok: true, sourceCommit: 'abc' });
+  bb.getDiffstat.mockResolvedValue({ ok: true, files: [{ path: 'src/a.js', status: 'modified' }], partial: false });
+  bb.getDiff.mockResolvedValue({ ok: true, text: DIFF });
+  bb.getFileAtCommit.mockResolvedValue({ ok: true, text: '' });
+});
+
+test('failing rules first, summary count, only matching rules', async () => {
+  const r = await run();
+  expect(r.status).toBe('ok');
+  expect(r.rules.map((x) => [x.rule.code, x.outcome])).toEqual([['PF-2', 'FAIL'], ['PF-1', 'PASS']]);
+  expect(r.rules[0].reasons).toEqual(['src/a.js: Added line 2 matches /console\\.log/']);
+  expect(r.summary).toBe('1 of 2 rules failing');
+});
+
+test('empty when no rule matches the changed files', async () => {
+  bb.getDiffstat.mockResolvedValue({ ok: true, files: [{ path: 'img/x.png', status: 'added' }], partial: false });
+  expect((await run()).status).toBe('empty');
+});
+
+test('too large when diffstat is partial', async () => {
+  bb.getDiffstat.mockResolvedValue({ ok: true, files: [], partial: true });
+  expect(await run()).toEqual({ status: 'too_large', message: expect.stringContaining('too large') });
+});
+
+test('client error gives a friendly error', async () => {
+  bb.getDiff.mockResolvedValue({ ok: false, message: 'Bitbucket returned 500, partial check' });
+  const r = await run();
+  expect(r.status).toBe('error');
+  expect(r.message).not.toMatch(/500|Error/);
+});
+
+test('bridge not configured with no cache is an error with its message', async () => {
+  bridge.getBridgedRules.mockResolvedValue({ ok: false, rules: [], message: 'Rules bridge not configured' });
+  expect(await run()).toEqual({ status: 'error', message: 'Rules bridge not configured' });
+});
+
+test('stale cached rules proceed with a warning', async () => {
+  bridge.getBridgedRules.mockResolvedValue({ ok: false, rules: RULES, message: 'Rules may be stale' });
+  const r = await run();
+  expect(r.status).toBe('ok');
+  expect(r.message).toBe('Rules may be stale');
+});
+
+test('ids come from context, not payload', async () => {
+  await run({ workspace: 'evil', repo: 'evil', prId: 999, extension: {} });
+  for (const fn of [bb.getPullRequest, bb.getDiffstat, bb.getDiff]) expect(fn).toHaveBeenCalledWith('{ws}', '{repo}', 7);
+});
