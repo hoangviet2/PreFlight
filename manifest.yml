@@ -14,7 +14,25 @@ modules:
       render: native
       title: Issue panel
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  trigger:
+    - key: lifecycle-migrate
+      function: onLifecycle
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+  consumer:
+    - key: jobs-consumer
+      queue: preflight-jobs
+      function: jobsHandler
+  sql:
+    - key: main
+      engine: mysql
   function:
+    - key: onLifecycle
+      handler: index.onLifecycle
+    - key: jobsHandler
+      handler: index.jobsHandler
+      timeoutSeconds: 900
     - key: resolver
       handler: jira-global-page.handler
     - key: resolver-2
