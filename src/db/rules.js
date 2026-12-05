@@ -147,3 +147,8 @@ export async function listRuleEvents(ruleId) {
     createdAt: r.created_at,
   }));
 }
+
+export async function listSourceRefs() {
+  const rows = await query('SELECT DISTINCT source_ref FROM rule_sources');
+  return rows.map((r) => r.source_ref);
+}
