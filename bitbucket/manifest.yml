@@ -6,9 +6,19 @@ modules:
         function: resolver
       render: native
       title: Preflight
+  bitbucket:mergeCheck:
+    - key: preflight-merge-check
+      name: Preflight rules
+      description: Blocks merge when a Preflight block rule fails, until the rule owner approves.
+      function: merge-check
+      triggers:
+        - on-merge
+        - on-reviewer-status-changed
   function:
     - key: resolver
       handler: bitbucket-pr-card.handler
+    - key: merge-check
+      handler: merge-check.run
 permissions:
   scopes:
     - read:pullrequest:bitbucket
