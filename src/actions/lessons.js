@@ -1,0 +1,124 @@
+import { randomBytes } from 'node:crypto';
+import api, { route } from '@forge/api';
+import { createRule, getRuleByCode, getRuleById, listSourceRefs } from '../db/rules.js';
+import { validateRule } from '../checks/validateRule.js';
+
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
+const MAX_TEXT = 20000;
+// Tried in order: sites without an Incident type or Reopened status reject the earlier queries with 400.
+const LESSON_JQL = [
+  'issuetype = Incident OR (issuetype = Bug AND status changed to Reopened)',
+  'issuetype = Bug AND status changed to Reopened',
+  'issuetype = Bug',
+];
+
+const list = (s) => (typeof s === 'string' ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
+
+function adfText(node) {
+  if (!node) return '';
+  if (node.type === 'text') return node.text ?? '';
+  if (node.type === 'hardBreak') return '\n';
+  const inner = (node.content ?? []).map(adfText).join('');
+  return ['paragraph', 'heading', 'listItem', 'codeBlock', 'blockquote', 'rule'].includes(node.type) ? `${inner}\n` : inner;
+}
+
+export const listLessonSources = async (payload) => {
+  const since = payload?.since?.trim?.() ?? '';
+  if (since && (!/^\d{4}-\d{2}-\d{2}$/.test(since) || Number.isNaN(Date.parse(since)))) {
+    return { error: 'since must be a date like 2026-12-01.' };
+  }
+  try {
+    let res;
+    for (const base of LESSON_JQL) {
+      const jql = `(${base})${since ? ` AND updated >= "${since}"` : ''} ORDER BY updated DESC`;
+      res = await api.asUser().requestJira(route`/rest/api/3/search/jql?jql=${jql}&maxResults=20&fields=summary`);
+      if (res.status !== 400) break;
+    }
+    if (!res.ok) return { error: `Jira search failed (${res.status}).` };
+    const { issues = [] } = await res.json();
+    const drafted = new Set(await listSourceRefs());
+    const sources = issues.filter((i) => !drafted.has(i.key)).map((i) => ({ sourceRef: i.key, summary: i.fields?.summary ?? '' }));
+    return sources.length ? { sources } : { sources: [], message: 'No new lessons: every incident or reopened bug already has a rule.' };
+  } catch (err) {
+    console.error('listLessonSources failed', err);
+    return { error: 'Could not search Jira right now. Try again later.' };
+  }
+};
+
+export const readLessonSource = async (payload) => {
+  const key = payload?.sourceRef?.trim?.() ?? '';
+  if (!ISSUE_KEY.test(key)) return { error: 'sourceRef must be a Jira issue key like OPS-12.' };
+  try {
+    const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary,description`);
+    if (res.status === 404 || res.status === 403) return { error: `Issue ${key} was not found or you cannot see it.` };
+    if (!res.ok) return { error: `Could not read ${key} (${res.status}).` };
+    const { fields } = await res.json();
+    return { sourceRef: key, summary: fields?.summary ?? '', text: adfText(fields?.description).trim().slice(0, MAX_TEXT) };
+  } catch (err) {
+    console.error('readLessonSource failed', err);
+    return { error: `Could not read ${key} right now. Try again later.` };
+  }
+};
+
+export const createDraftRule = async (payload) => {
+  const p = payload ?? {};
+  const sourceRefs = list(p.sourceRefs);
+  const errors = [];
+  if (!sourceRefs.length) errors.push({ field: 'sourceRefs', message: 'sourceRefs: cite at least one Jira issue key' });
+  const badRef = sourceRefs.find((r) => !ISSUE_KEY.test(r));
+  if (badRef) errors.push({ field: 'sourceRefs', message: `sourceRefs: "${badRef}" is not a Jira issue key` });
+  if (p.owner != null && (typeof p.owner !== 'string' || p.owner.length > 128)) {
+    errors.push({ field: 'owner', message: 'owner: must be an account id of at most 128 characters' });
+  }
+  const v = validateRule({
+    title: p.title,
+    why: p.why,
+    paths: list(p.paths),
+    mustContain: list(p.mustContain),
+    mustNotContain: list(p.mustNotContain),
+    action: p.action?.trim?.() || 'warn',
+  });
+  if (!v.ok) errors.push(...v.errors);
+  if (errors.length) return { errors, message: `Rule not saved. ${errors.map((e) => e.message).join('; ')}.` };
+  const r = v.rule;
+  try {
+    const rule = await createRule({
+      code: `PF-${randomBytes(3).toString('hex').toUpperCase()}`,
+      title: r.title,
+      why: r.why,
+      ownerAccount: p.owner?.trim() || null,
+      status: 'draft',
+      check: { files: r.paths, must_contain: r.mustContain, must_not_contain: r.mustNotContain, action: r.action },
+      targets: r.paths.map((pathGlob) => ({ pathGlob })),
+      sources: sourceRefs.map((sourceRef) => ({ sourceType: 'jira', sourceRef })),
+      createdBy: 'agent',
+    });
+    return { rule: { code: rule.code, title: rule.title, status: rule.status } };
+  } catch (err) {
+    console.error('createDraftRule failed', err);
+    return { error: 'Could not save the draft rule right now. Try again later.' };
+  }
+};
+
+export const explainRule = async (payload) => {
+  const code = payload?.ruleCode?.trim?.() ?? '';
+  try {
+    const found = /^PF-[A-Z0-9-]{1,40}$/i.test(code) ? await getRuleByCode(code) : null;
+    const rule = found && (await getRuleById(found.id));
+    if (!rule) return { error: `No rule with code ${code || '(empty)'}.` };
+    const c = rule.check ?? {};
+    const join = (a) => (a?.length ? a.join(', ') : 'none');
+    return {
+      text: [
+        `${rule.code}: ${rule.title} (${rule.status})`,
+        `Why: ${rule.why}`,
+        `Sources: ${join(rule.sources.map((s) => `${s.sourceType} ${s.sourceRef}`))}`,
+        `Owner: ${rule.ownerAccount ?? 'unassigned'}`,
+        `Check: files ${join(c.files)}; must contain ${join(c.must_contain)}; must not contain ${join(c.must_not_contain)}; action ${c.action ?? 'warn'}`,
+      ].join('\n'),
+    };
+  } catch (err) {
+    console.error('explainRule failed', err);
+    return { error: 'Preflight rules are unavailable right now. Try again later.' };
+  }
+};

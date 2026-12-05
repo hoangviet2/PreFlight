@@ -171,6 +171,8 @@ Merge check: `merge-check.js` in the Bitbucket app ("Preflight rules", triggers 
 | `create-draft-rule` | CREATE | `title`, `why`, `paths`, `mustContain`, `mustNotContain`, `action`, `sourceRefs`, `owner` | agent | Validates + stores draft |
 | `explain-rule` | GET | `ruleCode` | agent | Rule card as text, with sources |
 
+Lesson sources are Jira-only for now: `list-lesson-sources` searches incidents and reopened bugs (falling back to plain bug queries on sites without them) and skips keys already cited by a rule; `read-lesson-source` takes a Jira issue key. Confluence, Slack and reverted PRs come later.
+
 Input types: `string`, `integer`, `number`, `boolean`; no arrays (https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/). Use comma-separated strings for lists.
 
 Agent prompt essentials (in `src/agent/prompt.txt`):
@@ -203,6 +205,7 @@ Jira app (root `manifest.yml`):
 - Declared now: `read:jira-work` (the bridge settings resolver calls `GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the user, so only Jira admins see the URL and secret; `forge lint` names this scope), `storage:app` (`@forge/kvs` `setSecret` stores the per-install bridge secret)
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
 - Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
+- `read:jira-work` also covers the agent's lesson actions (`list-lesson-sources` JQL search and `read-lesson-source` issue read, both `asUser`).
 - `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
 - No external fetch.
 

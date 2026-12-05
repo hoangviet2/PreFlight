@@ -59,8 +59,8 @@ Rule of thumb: **a polished small app beats an unfinished big one.** If a day sl
 - [ ] **M1** end-to-end run, record a rough screen capture
 
 ### Dec 12 (Sat) — Rovo agent
-- [ ] `rovo:agent` + prompt
-- [ ] `list-lesson-sources`, `read-lesson-source`, `create-draft-rule`, `explain-rule`
+- [x] `rovo:agent` + prompt
+- [x] `list-lesson-sources`, `read-lesson-source`, `create-draft-rule`, `explain-rule`
 - [ ] Batch approval on library page
 
 ### Dec 13 (Sun) — Seeder + two-way MCP
