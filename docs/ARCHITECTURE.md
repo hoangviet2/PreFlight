@@ -110,6 +110,8 @@ CREATE TABLE IF NOT EXISTS lesson_sources (
 
 Migrations: queue DDL with `migrationRunner` (from `@forge/sql`), run from an async event consumer on install/upgrade (up to 15 min runtime), wrap in retry with a 60 s timeout, keep DDL idempotent.
 
+Code: DDL in `src/db/schema.js`, `runMigrations` in `src/db/migrations.js`, rule/event helpers in `src/db/rules.js`. Trigger `lifecycle-migrate` (`avi:forge:installed:app`, `avi:forge:upgraded:app`, function `onLifecycle`) pushes `{ type: 'migrate' }` to queue `preflight-jobs`; consumer `jobs-consumer` (function `jobsHandler`) runs the migrations. Confirmed by `forge lint`.
+
 Forge SQL limits to remember: 1 GiB per install (production), 150 DML req/s, SELECT timeout 5 s.
 
 ## 5. Check engine (`src/checks/`) — pure, unit-tested

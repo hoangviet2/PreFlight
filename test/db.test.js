@@ -1,0 +1,123 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+const calls = [];
+let rowsQueue = [];
+const enqueued = [];
+
+vi.mock('@forge/sql', () => ({
+  sql: {
+    prepare: (statement) => ({
+      bindParams(...params) {
+        calls.push({ statement, params });
+        return this;
+      },
+      execute: async () => ({ rows: rowsQueue.shift() ?? [] }),
+    }),
+  },
+  migrationRunner: {
+    enqueue(name, ddl) {
+      enqueued.push({ name, ddl });
+      return this;
+    },
+    run: async () => [],
+  },
+}));
+
+const rules = await import('../src/db/rules.js');
+const { runMigrations } = await import('../src/db/migrations.js');
+
+const ruleRow = {
+  id: 'r1',
+  code: 'X-1',
+  title: 't',
+  why: 'w',
+  owner_account: null,
+  status: 'draft',
+  check_json: '{"files":["**/*.js"]}',
+  trust: '0.80',
+  created_by: 'human',
+  created_at: '2026-01-01 00:00:00',
+  approved_by: null,
+  approved_at: null,
+  is_demo: 0,
+};
+
+beforeEach(() => {
+  calls.length = 0;
+  enqueued.length = 0;
+  rowsQueue = [];
+});
+
+describe('rules', () => {
+  test('createRule binds hostile values as params and inserts targets and sources', async () => {
+    const title = "'; DROP TABLE rules; --";
+    rowsQueue = [[], [], [], [{ ...ruleRow, title }], [{ path_glob: 'a/**', service: null }], []];
+    const rule = await rules.createRule({
+      code: 'X-1',
+      title,
+      why: 'w',
+      check: { files: ['**/*.js'] },
+      createdBy: 'human',
+      targets: [{ pathGlob: 'a/**' }],
+      sources: [{ sourceType: 'manual', sourceRef: 'ref' }],
+    });
+    for (const c of calls) expect(c.statement).not.toContain('DROP TABLE');
+    expect(calls[0].statement).toMatch(/^INSERT INTO rules \(.*\) VALUES \((\?, )+\?\)$/);
+    expect(calls[0].params).toContain(title);
+    expect(calls[1].statement).toContain('INSERT INTO rule_targets');
+    expect(calls[2].statement).toContain('INSERT INTO rule_sources');
+    expect(rule.title).toBe(title);
+    expect(rule.targets).toEqual([{ pathGlob: 'a/**', service: null }]);
+  });
+
+  test('getRuleById maps rows to a rule object, or returns null', async () => {
+    rowsQueue = [[ruleRow], [], [{ source_type: 'incident', source_ref: 'PAY-1', url: null }]];
+    const rule = await rules.getRuleById('r1');
+    expect(rule).toMatchObject({ ownerAccount: null, check: { files: ['**/*.js'] }, trust: 0.8, isDemo: false });
+    expect(rule.sources).toEqual([{ sourceType: 'incident', sourceRef: 'PAY-1', url: null }]);
+    expect(calls[0].params).toEqual(['r1']);
+    rowsQueue = [[]];
+    expect(await rules.getRuleById('missing')).toBeNull();
+  });
+
+  test('listRules filters by status only when given', async () => {
+    rowsQueue = [[ruleRow]];
+    expect(await rules.listRules({ status: 'approved' })).toHaveLength(1);
+    expect(calls[0].statement).toContain('WHERE status = ?');
+    expect(calls[0].params).toEqual(['approved']);
+    await rules.listRules();
+    expect(calls[1].statement).not.toContain('WHERE');
+  });
+
+  test('updateRule sets whitelisted columns and rejects unknown fields', async () => {
+    rowsQueue = [[], [ruleRow], [], []];
+    await rules.updateRule('r1', { status: 'approved', check: { files: [] } });
+    expect(calls[0].statement).toBe('UPDATE rules SET status = ?, check_json = ? WHERE id = ?');
+    expect(calls[0].params).toEqual(['approved', '{"files":[]}', 'r1']);
+    calls.length = 0;
+    await expect(rules.updateRule('r1', { notAColumn: 1 })).rejects.toThrow('notAColumn');
+    expect(calls).toHaveLength(0);
+  });
+
+  test('addRuleEvent and listRuleEvents', async () => {
+    const event = await rules.addRuleEvent({ ruleId: 'r1', type: 'hit', actorType: 'system' });
+    expect(event.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(calls[0].params.slice(1, 4)).toEqual(['r1', 'hit', 'system']);
+    rowsQueue = [[{ id: 'e1', rule_id: 'r1', type: 'hit', actor_type: 'system', created_at: 'x' }]];
+    const events = await rules.listRuleEvents('r1');
+    expect(events[0]).toMatchObject({ id: 'e1', ruleId: 'r1', actorType: 'system' });
+    expect(calls[1].params).toEqual(['r1']);
+  });
+});
+
+test('runMigrations enqueues all five tables with stable names, twice without error', async () => {
+  await runMigrations();
+  const first = enqueued.map((e) => e.name);
+  expect(first).toHaveLength(5);
+  for (const t of ['rules', 'rule_targets', 'rule_sources', 'rule_events', 'lesson_sources']) {
+    expect(enqueued.some((e) => e.ddl.includes(`CREATE TABLE IF NOT EXISTS ${t} (`))).toBe(true);
+  }
+  enqueued.length = 0;
+  await expect(runMigrations()).resolves.toBeDefined();
+  expect(enqueued.map((e) => e.name)).toEqual(first);
+});

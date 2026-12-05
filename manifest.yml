@@ -14,6 +14,19 @@ modules:
       render: native
       title: Issue panel
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  trigger:
+    - key: lifecycle-migrate
+      function: onLifecycle
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+  consumer:
+    - key: jobs-consumer
+      queue: preflight-jobs
+      function: jobsHandler
+  sql:
+    - key: main
+      engine: mysql
   rovo:mcp:
     - key: preflight-mcp
       name: Preflight
@@ -32,6 +45,11 @@ modules:
           required: false
           description: Ignored by the spike.
   function:
+    - key: onLifecycle
+      handler: index.onLifecycle
+    - key: jobsHandler
+      handler: index.jobsHandler
+      timeoutSeconds: 900
     - key: getRules
       handler: index.getRules
     - key: resolver

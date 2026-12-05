@@ -1,0 +1,131 @@
+import { randomUUID } from 'node:crypto';
+import { sql } from '@forge/sql';
+
+// Columns updateRule may set. Column names in SQL come only from this map.
+const UPDATABLE = {
+  title: 'title',
+  why: 'why',
+  ownerAccount: 'owner_account',
+  status: 'status',
+  check: 'check_json',
+  trust: 'trust',
+  approvedBy: 'approved_by',
+  approvedAt: 'approved_at',
+};
+
+const now = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+async function query(statement, ...params) {
+  const result = await sql.prepare(statement).bindParams(...params).execute();
+  return result.rows;
+}
+
+function toRule(row) {
+  return {
+    id: row.id,
+    code: row.code,
+    title: row.title,
+    why: row.why,
+    ownerAccount: row.owner_account,
+    status: row.status,
+    check: JSON.parse(row.check_json),
+    trust: Number(row.trust),
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    approvedBy: row.approved_by,
+    approvedAt: row.approved_at,
+    isDemo: Boolean(row.is_demo),
+  };
+}
+
+export async function createRule(rule) {
+  const id = randomUUID();
+  const createdAt = now();
+  await query(
+    'INSERT INTO rules (id, code, title, why, owner_account, status, check_json, trust, created_by, created_at, is_demo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    id,
+    rule.code,
+    rule.title,
+    rule.why,
+    rule.ownerAccount ?? null,
+    rule.status ?? 'draft',
+    JSON.stringify(rule.check),
+    rule.trust ?? 0.8,
+    rule.createdBy,
+    createdAt,
+    rule.isDemo ?? false,
+  );
+  for (const t of rule.targets ?? []) {
+    await query('INSERT INTO rule_targets (rule_id, path_glob, service) VALUES (?, ?, ?)', id, t.pathGlob, t.service ?? null);
+  }
+  for (const s of rule.sources ?? []) {
+    await query(
+      'INSERT INTO rule_sources (rule_id, source_type, source_ref, url) VALUES (?, ?, ?, ?)',
+      id,
+      s.sourceType,
+      s.sourceRef,
+      s.url ?? null,
+    );
+  }
+  return getRuleById(id);
+}
+
+export async function getRuleById(id) {
+  const [row] = await query('SELECT * FROM rules WHERE id = ?', id);
+  if (!row) return null;
+  const targets = await query('SELECT path_glob, service FROM rule_targets WHERE rule_id = ?', id);
+  const sources = await query('SELECT source_type, source_ref, url FROM rule_sources WHERE rule_id = ?', id);
+  return {
+    ...toRule(row),
+    targets: targets.map((t) => ({ pathGlob: t.path_glob, service: t.service })),
+    sources: sources.map((s) => ({ sourceType: s.source_type, sourceRef: s.source_ref, url: s.url })),
+  };
+}
+
+export async function listRules({ status } = {}) {
+  const rows = status
+    ? await query('SELECT * FROM rules WHERE status = ? ORDER BY created_at DESC', status)
+    : await query('SELECT * FROM rules ORDER BY created_at DESC');
+  return rows.map(toRule);
+}
+
+export async function updateRule(id, fields) {
+  const keys = Object.keys(fields);
+  const unknown = keys.filter((k) => !Object.hasOwn(UPDATABLE, k));
+  if (unknown.length) throw new Error(`Cannot update rule fields: ${unknown.join(', ')}`);
+  if (!keys.length) return getRuleById(id);
+  const values = keys.map((k) => (k === 'check' ? JSON.stringify(fields[k]) : fields[k]));
+  await query(`UPDATE rules SET ${keys.map((k) => `${UPDATABLE[k]} = ?`).join(', ')} WHERE id = ?`, ...values, id);
+  return getRuleById(id);
+}
+
+export async function addRuleEvent(event) {
+  const id = randomUUID();
+  const createdAt = now();
+  await query(
+    'INSERT INTO rule_events (id, rule_id, type, actor_type, actor_id, ref, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    id,
+    event.ruleId,
+    event.type,
+    event.actorType,
+    event.actorId ?? null,
+    event.ref ?? null,
+    event.detail ?? null,
+    createdAt,
+  );
+  return { ...event, id, createdAt };
+}
+
+export async function listRuleEvents(ruleId) {
+  const rows = await query('SELECT * FROM rule_events WHERE rule_id = ? ORDER BY created_at DESC', ruleId);
+  return rows.map((r) => ({
+    id: r.id,
+    ruleId: r.rule_id,
+    type: r.type,
+    actorType: r.actor_type,
+    actorId: r.actor_id,
+    ref: r.ref,
+    detail: r.detail,
+    createdAt: r.created_at,
+  }));
+}
