@@ -3,15 +3,17 @@ import { test, expect, vi, beforeEach } from 'vitest';
 const fetch = vi.fn();
 const store = new Map();
 const listRules = vi.fn();
+const getRuleByCode = vi.fn();
+const addRuleEventOnce = vi.fn();
 vi.mock('@forge/api', () => ({ fetch }));
 vi.mock('@forge/kvs', () => ({
   kvs: { get: async (k) => store.get(k), set: async (k, v) => void store.set(k, v) },
 }));
-vi.mock('../src/db/rules.js', () => ({ listRules }));
+vi.mock('../src/db/rules.js', () => ({ listRules, getRuleByCode, addRuleEventOnce }));
 
 const { sign, verify } = await import('../src/bridge/sign.js');
 const { rulesWebtrigger } = await import('../src/bridge/webtrigger.js');
-const { getBridgedRules } = await import('../bitbucket/src/bridge/fetchRules.js');
+const { getBridgedRules, postRuleEvents } = await import('../bitbucket/src/bridge/fetchRules.js');
 
 const SECRET = 'test-secret';
 const RULES = [{ id: 1, title: 'No raw SQL' }];
@@ -19,6 +21,8 @@ const RULES = [{ id: 1, title: 'No raw SQL' }];
 beforeEach(() => {
   fetch.mockReset();
   listRules.mockReset().mockResolvedValue(RULES);
+  getRuleByCode.mockReset().mockImplementation(async (code) => (code === 'PF-1' ? { id: 'r1', code } : null));
+  addRuleEventOnce.mockReset().mockResolvedValue(true);
   store.clear();
   process.env.PREFLIGHT_BRIDGE_SECRET = SECRET;
   process.env.PREFLIGHT_BRIDGE_URL = 'https://abc.hello.atlassian-dev.net/x1/xyz';
@@ -107,5 +111,76 @@ test('getBridgedRules reports not configured when env vars are missing', async (
   process.env.PREFLIGHT_BRIDGE_URL = 'https://x';
   delete process.env.PREFLIGHT_BRIDGE_SECRET;
   expect(await getBridgedRules()).toEqual({ ok: false, rules: [], message: 'Rules bridge not configured' });
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+const post = (body, secret = SECRET) => {
+  const ts = String(Date.now());
+  return { method: 'POST', body, headers: { 'x-preflight-timestamp': [ts], 'x-preflight-signature': [sign(secret, ts, body)] } };
+};
+const ev = (extra = {}) => ({ ruleCode: 'PF-1', type: 'hit', ref: '{repo}/pr/7@abc', ...extra });
+
+test('POST with a bad signature is 401', async () => {
+  const res = await rulesWebtrigger(post(JSON.stringify({ events: [ev()] }), 'wrong'));
+  expect(res.statusCode).toBe(401);
+  expect(addRuleEventOnce).not.toHaveBeenCalled();
+});
+
+test('POST rejects invalid bodies with 400 and no insert', async () => {
+  const bad = [
+    'not json',
+    JSON.stringify({}),
+    JSON.stringify({ events: [] }),
+    JSON.stringify({ events: Array.from({ length: 51 }, () => ev()) }),
+    JSON.stringify({ events: [ev(), ev({ type: 'near_miss' })] }),
+    JSON.stringify({ events: [ev({ ref: 'x'.repeat(201) })] }),
+    JSON.stringify({ events: [ev({ ref: '' })] }),
+    JSON.stringify({ events: [ev({ ruleCode: 'x'.repeat(65) })] }),
+    JSON.stringify({ events: [ev({ ruleCode: 5 })] }),
+    JSON.stringify({ events: [null] }),
+  ];
+  for (const body of bad) expect((await rulesWebtrigger(post(body))).statusCode).toBe(400);
+  expect(addRuleEventOnce).not.toHaveBeenCalled();
+});
+
+test('POST stores events as system, skips unknown codes and returns signed { inserted }', async () => {
+  const body = JSON.stringify({ events: [ev({ actorType: 'ai', actorId: 'evil', extra: 1 }), ev({ ruleCode: 'NOPE' })] });
+  const res = await rulesWebtrigger(post(body));
+  expect(res.statusCode).toBe(200);
+  expect(JSON.parse(res.body)).toEqual({ inserted: 1 });
+  expect(addRuleEventOnce).toHaveBeenCalledTimes(1);
+  expect(addRuleEventOnce).toHaveBeenCalledWith({ ruleId: 'r1', type: 'hit', actorType: 'system', actorId: null, ref: '{repo}/pr/7@abc' });
+  const h = res.headers;
+  expect(verify(SECRET, h['x-preflight-timestamp'][0], res.body, h['x-preflight-signature'][0])).toBe(true);
+  expect(listRules).not.toHaveBeenCalled();
+});
+
+test('POST returns a generic 500 when the database fails', async () => {
+  addRuleEventOnce.mockRejectedValue(new Error('db password leaked'));
+  const res = await rulesWebtrigger(post(JSON.stringify({ events: [ev()] })));
+  expect(res.statusCode).toBe(500);
+  expect(res.body).not.toContain('leaked');
+});
+
+test('GET with method set still returns rules', async () => {
+  const ts = String(Date.now());
+  const res = await rulesWebtrigger({ ...req(ts, sign(SECRET, ts, '')), method: 'GET' });
+  expect(JSON.parse(res.body)).toEqual({ rules: RULES });
+});
+
+test('postRuleEvents sends a signed POST and never throws', async () => {
+  fetch.mockResolvedValue({ status: 200 });
+  expect(await postRuleEvents([ev()])).toEqual({ ok: true });
+  const [url, opts] = fetch.mock.calls[0];
+  expect(url).toBe(process.env.PREFLIGHT_BRIDGE_URL);
+  expect(opts.method).toBe('POST');
+  expect(JSON.parse(opts.body)).toEqual({ events: [ev()] });
+  expect(verify(SECRET, opts.headers['x-preflight-timestamp'], opts.body, opts.headers['x-preflight-signature'])).toBe(true);
+  fetch.mockReset().mockRejectedValue(new Error('boom'));
+  expect(await postRuleEvents([ev()])).toEqual({ ok: false });
+  fetch.mockReset();
+  expect(await postRuleEvents([])).toEqual({ ok: false });
+  delete process.env.PREFLIGHT_BRIDGE_URL;
+  expect(await postRuleEvents([ev()])).toEqual({ ok: false });
   expect(fetch).not.toHaveBeenCalled();
 });

@@ -11,7 +11,7 @@ vi.mock('@forge/resolver', () => ({
     }
   },
 }));
-vi.mock('../bitbucket/src/bridge/fetchRules.js', () => ({ getBridgedRules: vi.fn() }));
+vi.mock('../bitbucket/src/bridge/fetchRules.js', () => ({ getBridgedRules: vi.fn(), postRuleEvents: vi.fn() }));
 vi.mock('../bitbucket/src/bitbucket/client.js', () => ({
   getPullRequest: vi.fn(),
   getDiffstat: vi.fn(),
@@ -36,6 +36,7 @@ const run = (payload = {}) => handler.getPrChecks({ payload, context });
 beforeEach(() => {
   vi.clearAllMocks();
   bridge.getBridgedRules.mockResolvedValue({ ok: true, rules: RULES });
+  bridge.postRuleEvents.mockResolvedValue({ ok: true });
   bb.getPullRequest.mockResolvedValue({ ok: true, sourceCommit: 'abc' });
   bb.getDiffstat.mockResolvedValue({ ok: true, files: [{ path: 'src/a.js', status: 'modified' }], partial: false });
   bb.getDiff.mockResolvedValue({ ok: true, text: DIFF });
@@ -82,4 +83,32 @@ test('stale cached rules proceed with a warning', async () => {
 test('ids come from context, not payload', async () => {
   await run({ workspace: 'evil', repo: 'evil', prId: 999, extension: {} });
   for (const fn of [bb.getPullRequest, bb.getDiffstat, bb.getDiff]) expect(fn).toHaveBeenCalledWith('{ws}', '{repo}', 7);
+});
+
+test('ok card posts shown for every rule and hit only for non-PASS', async () => {
+  await run();
+  const ref = '{repo}/pr/7@abc';
+  expect(bridge.postRuleEvents).toHaveBeenCalledWith([
+    { ruleCode: 'PF-2', type: 'shown', ref },
+    { ruleCode: 'PF-2', type: 'hit', ref },
+    { ruleCode: 'PF-1', type: 'shown', ref },
+  ]);
+});
+
+test('logging failures do not change the card', async () => {
+  const good = await run();
+  bridge.postRuleEvents.mockRejectedValue(new Error('boom'));
+  expect(await run()).toEqual(good);
+  bridge.postRuleEvents.mockResolvedValue({ ok: false });
+  expect(await run()).toEqual(good);
+});
+
+test('empty, too_large and error cards post nothing', async () => {
+  bb.getDiffstat.mockResolvedValue({ ok: true, files: [{ path: 'img/x.png', status: 'added' }], partial: false });
+  await run();
+  bb.getDiffstat.mockResolvedValue({ ok: true, files: [], partial: true });
+  await run();
+  bb.getDiff.mockResolvedValue({ ok: false, message: 'x' });
+  await run();
+  expect(bridge.postRuleEvents).not.toHaveBeenCalled();
 });

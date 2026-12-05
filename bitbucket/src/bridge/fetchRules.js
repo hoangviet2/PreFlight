@@ -52,3 +52,35 @@ export async function getBridgedRules() {
     clearTimeout(timer);
   }
 }
+
+// Bitbucket side: posts rule events to the Jira web trigger. Never throws.
+export async function postRuleEvents(events) {
+  const url = process.env.PREFLIGHT_BRIDGE_URL;
+  const secret = process.env.PREFLIGHT_BRIDGE_SECRET;
+  if (!url || !secret || !events?.length) return { ok: false };
+  let timer;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS);
+    });
+    const timestamp = String(Date.now());
+    const body = JSON.stringify({ events });
+    const res = await Promise.race([
+      fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-preflight-timestamp': timestamp,
+          'x-preflight-signature': sign(secret, timestamp, body),
+        },
+        body,
+      }),
+      timeout,
+    ]);
+    return { ok: res.status === 200 };
+  } catch {
+    return { ok: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
