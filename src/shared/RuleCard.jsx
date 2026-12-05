@@ -1,0 +1,62 @@
+import React from 'react';
+import { Box, Heading, Inline, Link, Lozenge, Stack, Text, User, xcss } from '@forge/react';
+
+const EMPTY = '—';
+const APPEARANCE = { draft: 'inprogress', approved: 'success', rejected: 'removed', stale: 'moved' };
+const cardStyle = xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius', padding: 'space.200' });
+
+const list = (v) => (Array.isArray(v) && v.length ? v.join(', ') : EMPTY);
+
+// Pure formatting, exported for tests. Any missing field becomes EMPTY.
+export function formatRule(rule) {
+  const r = rule ?? {};
+  const c = r.check ?? {};
+  return {
+    title: [r.code, r.title].filter(Boolean).join(' · ') || EMPTY,
+    why: r.why || EMPTY,
+    status: r.status || EMPTY,
+    trust: typeof r.trust === 'number' && !Number.isNaN(r.trust) ? `${Math.round(r.trust * 100)}%` : EMPTY,
+    targets: list((r.targets ?? []).map((t) => t?.pathGlob).filter(Boolean)),
+    sources: (r.sources ?? []).filter(Boolean).map((s) => ({ label: [s.sourceType, s.sourceRef].filter(Boolean).join(': ') || EMPTY, url: s.url })),
+    check: `${c.action || EMPTY} · must contain: ${list(c.must_contain)} · must not contain: ${list(c.must_not_contain)}`,
+    owner: r.ownerAccount || null,
+    approvedBy: r.status === 'approved' ? r.approvedBy || null : null,
+    approvedAt: r.status === 'approved' ? r.approvedAt || EMPTY : null,
+  };
+}
+
+const Field = ({ label, children }) => (
+  <Inline space="space.100" shouldWrap>
+    <Text weight="bold">{label}</Text>
+    {children}
+  </Inline>
+);
+
+export const RuleCard = ({ rule, children }) => {
+  const f = formatRule(rule);
+  return (
+    <Box xcss={cardStyle}>
+      <Stack space="space.100">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Heading size="small">{f.title}</Heading>
+          <Lozenge appearance={APPEARANCE[f.status] ?? 'default'}>{f.status}</Lozenge>
+        </Inline>
+        <Text>{f.why}</Text>
+        <Field label="Sources">
+          {f.sources.length ? f.sources.map((s, i) => (s.url ? <Link key={i} href={s.url}>{s.label}</Link> : <Text key={i}>{s.label}</Text>)) : <Text>{EMPTY}</Text>}
+        </Field>
+        <Field label="Owner">{f.owner ? <User accountId={f.owner} /> : <Text>{EMPTY}</Text>}</Field>
+        <Field label="Targets"><Text>{f.targets}</Text></Field>
+        <Field label="Check"><Text>{f.check}</Text></Field>
+        <Field label="Trust"><Text>{f.trust}</Text></Field>
+        {f.approvedAt !== null && (
+          <Field label="Approved">
+            {f.approvedBy ? <User accountId={f.approvedBy} /> : <Text>{EMPTY}</Text>}
+            <Text>{f.approvedAt}</Text>
+          </Field>
+        )}
+        {children}
+      </Stack>
+    </Box>
+  );
+};

@@ -5,7 +5,7 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: Global page
+      title: Preflight rules
   jira:issuePanel:
     - key: jira-issue-panel
       resource: main-ui-kit/entry-2

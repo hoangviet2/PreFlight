@@ -2,7 +2,7 @@ import Resolver from '@forge/resolver';
 
 const resolver = new Resolver();
 
-resolver.define('getText', (req) => {
+resolver.define('getGreeting', (req) => {
   console.log(req);
   return 'Hello, world!';
 });
