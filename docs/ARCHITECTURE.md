@@ -112,6 +112,8 @@ Migrations: queue DDL with `migrationRunner` (from `@forge/sql`), run from an as
 
 Code: DDL in `src/db/schema.js`, `runMigrations` in `src/db/migrations.js`, rule/event helpers in `src/db/rules.js`. Trigger `lifecycle-migrate` (`avi:forge:installed:app`, `avi:forge:upgraded:app`, function `onLifecycle`) pushes `{ type: 'migrate' }` to queue `preflight-jobs`; consumer `jobs-consumer` (function `jobsHandler`) runs the migrations. Confirmed by `forge lint`.
 
+Global page "Preflight rules" (`jira:globalPage`, resolver `src/resolvers/jira-global-page.js`): `listRules`, `createRule`, `updateCheck`, `approveRule`, `rejectRule`. All go through `src/db/` (parameterized SQL) and `validateRule`; approver is `context.accountId`, never the payload; only drafts can be changed. Forge SQL is app-scoped, so no extra scope is needed. UI uses the shared `src/shared/RuleCard.jsx`.
+
 Forge SQL limits to remember: 1 GiB per install (production), 150 DML req/s, SELECT timeout 5 s.
 
 ## 5. Check engine (`src/checks/`) — pure, unit-tested
