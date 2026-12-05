@@ -39,7 +39,7 @@ Rule of thumb: **a polished small app beats an unfinished big one.** If a day sl
 - [ ] Library page: list rules, create rule manually, approve/reject
 
 ### Dec 8 (Tue) — Check engine
-- [ ] `src/checks` pure engine + unit tests (glob, must_contain on file, must_not_contain on added lines)
+- [x] `src/checks` pure engine + unit tests (glob, must_contain on file, must_not_contain on added lines)
 - [ ] Bitbucket diff/diffstat/file-at-commit client
 - [ ] (If option B) web trigger bridge for rules
 

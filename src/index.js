@@ -11,3 +11,5 @@ export const onLifecycle = async () => {
 export const jobsHandler = async (event) => {
   if (event.body?.type === 'migrate') await runMigrations();
 };
+
+export { getRules } from './actions/getRules.js';
