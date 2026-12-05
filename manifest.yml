@@ -38,6 +38,10 @@ modules:
       handler: jira-global-page.handler
     - key: resolver-2
       handler: jira-issue-panel.handler
+permissions:
+  scopes:
+    - read:pullrequest:bitbucket
+    - read:repository:bitbucket
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit

@@ -141,6 +141,8 @@ Bitbucket REST (via `api.asApp().requestBitbucket(route\`...\`)`):
 - Diff: `/2.0/repositories/{workspace}/{repo_slug}/pullrequests/{id}/diff`
 - File at commit: `/2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}`
 
+Client: `src/bitbucket/client.js` (typed `{ ok, ... }` results, never throws, 10 s timeout, caps above). `src/bitbucket/parseDiff.js` turns the diff into `[{ path, addedLines: [{ line, text }] }]` (new-file line numbers; deleted and binary files omitted).
+
 Merge check returns `{ success: boolean, message?: string }`; `success: false` blocks the merge, and a thrown exception counts as a failure (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Response payload").
 
 ## 6. Actions (Rovo agent + MCP tools)
@@ -185,7 +187,7 @@ Heavy work (history scan, many files) goes to a **Queue → consumer**, never in
 
 - Jira: `read:jira-work`, `write:jira-work`, `read:jira-user`
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
-- Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck), `read:repository:bitbucket`, `write:pullrequest:bitbucket` (add reviewer)
+- Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck; used by `src/bitbucket/client.js` for PR, diffstat and diff), `read:repository:bitbucket` (used by `src/bitbucket/client.js` for file at commit, the `src` route), `write:pullrequest:bitbucket` (add reviewer)
 - Storage: `storage:app`
 - Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
 - `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
