@@ -140,6 +140,54 @@ const DraftActions = ({ rule, onChanged }) => {
   );
 };
 
+// Hidden for non-admins: the resolver refuses them, and the section renders nothing.
+const BridgeSettings = () => {
+  const [state, setState] = useState({ loading: true });
+  const load = async (name = 'getBridgeSettings') => {
+    setState({ loading: true });
+    try {
+      const res = await invoke(name);
+      setState(res.error ? { hidden: true } : res);
+    } catch {
+      setState({ error: 'Could not load the Bitbucket connection.' });
+    }
+  };
+  useEffect(() => {
+    load();
+  }, []);
+
+  if (state.hidden) return null;
+  let body;
+  if (state.loading) body = <Spinner label="Loading Bitbucket connection" />;
+  else if (state.error)
+    body = (
+      <SectionMessage appearance="error" title="Could not load the Bitbucket connection">
+        <Text>{state.error}</Text>
+        <Button onClick={() => load()}>Retry</Button>
+      </SectionMessage>
+    );
+  else if (!state.url || !state.secret)
+    body = <SectionMessage title="No connection details yet"><Button onClick={() => load()}>Retry</Button></SectionMessage>;
+  else
+    body = (
+      <Stack space="space.100">
+        <Text>Paste these into Workspace settings &gt; Preflight settings in Bitbucket.</Text>
+        <Label labelFor="bridge-url">Web trigger URL</Label>
+        <Textfield id="bridge-url" value={state.url} isReadOnly />
+        <Label labelFor="bridge-secret">Secret</Label>
+        <Textfield id="bridge-secret" value={state.secret} isReadOnly />
+        <Text>Regenerating disconnects Bitbucket until you paste the new secret there.</Text>
+        <Button appearance="warning" onClick={() => load('regenerateBridgeSecret')}>Regenerate secret</Button>
+      </Stack>
+    );
+  return (
+    <Stack space="space.100">
+      <Heading size="medium">Bitbucket connection</Heading>
+      {body}
+    </Stack>
+  );
+};
+
 const App = () => {
   const [filter, setFilter] = useState(undefined);
   const [state, setState] = useState({ loading: true });
@@ -200,6 +248,7 @@ const App = () => {
         <Button appearance="primary" onClick={() => setCreating(true)}>New rule</Button>
       </Inline>
       {body}
+      <BridgeSettings />
     </Stack>
   );
 };

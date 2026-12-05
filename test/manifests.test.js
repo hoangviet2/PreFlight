@@ -4,7 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 const read = (dir) => readFileSync(`${dir}/manifest.yml`, 'utf8');
 
 test('Jira manifest has no Bitbucket modules, scopes or egress', () => {
-  expect(read('.')).not.toMatch(/bitbucket|storage:app|external:/);
+  expect(read('.')).not.toMatch(/bitbucket|external:/);
+  expect(read('.')).toMatch(/storage:app/);
 });
 
 test('Bitbucket manifest has no Jira-app modules', () => {

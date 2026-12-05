@@ -184,10 +184,11 @@ Preflight is two Forge apps: the Jira app in the repo root and the Bitbucket app
 1. `cd bitbucket && forge register` (rewrites the placeholder `app.id`)
 2. `forge deploy` in the root and in `bitbucket/`
 3. `forge install` the root app on the Jira site, and the `bitbucket/` app on the Bitbucket workspace
-4. `forge webtrigger create -f rules-bridge` in the root to get the URL
-5. Root: `forge variables set --encrypt PREFLIGHT_BRIDGE_SECRET <secret>`
-6. `bitbucket/`: `forge variables set --encrypt PREFLIGHT_BRIDGE_SECRET <same secret>` and `forge variables set --encrypt PREFLIGHT_BRIDGE_URL <url>`
-7. Redeploy both apps (`forge deploy` in each) so the variables apply
+4. In Jira, open the Preflight rules page as a site admin and copy the URL and secret from **Bitbucket connection**
+5. In Bitbucket, open **Workspace settings > Preflight settings**, paste both and save
+
+Dev fallback (used only when nothing is saved in the settings pages):
+`forge webtrigger create -f rules-bridge` in the root for the URL; root: `forge variables set --encrypt PREFLIGHT_BRIDGE_SECRET <secret>`; `bitbucket/`: the same secret plus `forge variables set --encrypt PREFLIGHT_BRIDGE_URL <url>`; redeploy both.
 
 After adding scopes or modules later, in the affected app's folder:
 
@@ -255,7 +256,7 @@ forge deploy -e production
 forge install -e production    # Jira app on a FRESH test site; Bitbucket app on a fresh workspace
 ```
 
-Set the bridge variables from §7 with `-e production` on both apps, then redeploy both.
+Connect the two installs through the settings pages (§7 steps 4-5). The Forge variables are only a dev fallback.
 
 Then create the installation link:
 - developer.atlassian.com → **Developer console** → your app → **Distribution** → enable sharing → copy the **installation link**. Do this for both apps.

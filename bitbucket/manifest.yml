@@ -6,9 +6,18 @@ modules:
         function: resolver
       render: native
       title: Preflight
+  bitbucket:workspaceSettingsMenuPage:
+    - key: bitbucket-settings
+      resource: settings-ui
+      resolver:
+        function: settings-resolver
+      render: native
+      title: Preflight settings
   function:
     - key: resolver
       handler: bitbucket-pr-card.handler
+    - key: settings-resolver
+      handler: bitbucket-settings.handler
 permissions:
   scopes:
     - read:pullrequest:bitbucket
@@ -21,6 +30,8 @@ permissions:
 resources:
   - key: pr-card-ui
     path: src/frontend/bitbucket-pr-card.jsx
+  - key: settings-ui
+    path: src/frontend/bitbucket-settings.jsx
 app:
   runtime:
     name: nodejs24.x

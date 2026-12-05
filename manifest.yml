@@ -63,6 +63,10 @@ modules:
       handler: jira-global-page.handler
     - key: resolver-2
       handler: jira-issue-panel.handler
+permissions:
+  scopes:
+    - read:jira-work
+    - storage:app
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit

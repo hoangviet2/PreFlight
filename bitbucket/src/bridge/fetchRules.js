@@ -5,6 +5,16 @@ import { sign, verify } from '../../../src/bridge/sign.js';
 const TIMEOUT_MS = 10000;
 const CACHE_KEY = 'bridged-rules';
 
+export const NOT_CONNECTED =
+  'Preflight is not connected to Jira. A workspace admin can connect it in Workspace settings > Preflight settings.';
+
+// Saved settings first; the Forge variables are the dev fallback. Never mixes the two sources.
+export async function getBridgeConfig() {
+  const [url, secret] = await Promise.all([kvs.get('bridge-url'), kvs.getSecret('bridge-secret')]);
+  if (url && secret) return { url, secret };
+  return { url: process.env.PREFLIGHT_BRIDGE_URL, secret: process.env.PREFLIGHT_BRIDGE_SECRET };
+}
+
 async function cached(message) {
   let rules = [];
   try {
@@ -17,9 +27,8 @@ async function cached(message) {
 
 // Bitbucket side: fetches approved rules from the Jira web trigger, caching the last good result.
 export async function getBridgedRules() {
-  const url = process.env.PREFLIGHT_BRIDGE_URL;
-  const secret = process.env.PREFLIGHT_BRIDGE_SECRET;
-  if (!url || !secret) return cached('Rules bridge not configured');
+  const { url, secret } = await getBridgeConfig();
+  if (!url || !secret) return cached(NOT_CONNECTED);
   let timer;
   try {
     const timeout = new Promise((_, reject) => {
@@ -55,8 +64,7 @@ export async function getBridgedRules() {
 
 // Bitbucket side: posts rule events to the Jira web trigger. Never throws.
 export async function postRuleEvents(events) {
-  const url = process.env.PREFLIGHT_BRIDGE_URL;
-  const secret = process.env.PREFLIGHT_BRIDGE_SECRET;
+  const { url, secret } = await getBridgeConfig();
   if (!url || !secret || !events?.length) return { ok: false };
   let timer;
   try {

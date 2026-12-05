@@ -11,7 +11,11 @@ vi.mock('@forge/resolver', () => ({
     }
   },
 }));
-vi.mock('../bitbucket/src/bridge/fetchRules.js', () => ({ getBridgedRules: vi.fn(), postRuleEvents: vi.fn() }));
+vi.mock('../bitbucket/src/bridge/fetchRules.js', async (orig) => ({
+  NOT_CONNECTED: (await orig()).NOT_CONNECTED,
+  getBridgedRules: vi.fn(),
+  postRuleEvents: vi.fn(),
+}));
 vi.mock('../bitbucket/src/bitbucket/client.js', () => ({
   getPullRequest: vi.fn(),
   getDiffstat: vi.fn(),
@@ -68,9 +72,11 @@ test('client error gives a friendly error', async () => {
   expect(r.message).not.toMatch(/500|Error/);
 });
 
-test('bridge not configured with no cache is an error with its message', async () => {
-  bridge.getBridgedRules.mockResolvedValue({ ok: false, rules: [], message: 'Rules bridge not configured' });
-  expect(await run()).toEqual({ status: 'error', message: 'Rules bridge not configured' });
+test('bridge not configured with no cache points to the Preflight settings page', async () => {
+  bridge.getBridgedRules.mockResolvedValue({ ok: false, rules: [], message: bridge.NOT_CONNECTED });
+  const r = await run();
+  expect(r.status).toBe('error');
+  expect(r.message).toMatch(/Workspace settings > Preflight settings/);
 });
 
 test('stale cached rules proceed with a warning', async () => {

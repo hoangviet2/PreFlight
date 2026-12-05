@@ -18,6 +18,19 @@ vi.mock('../src/db/rules.js', () => ({
   updateRule: vi.fn(async (id, f) => ({ id, ...f })),
 }));
 
+const requestJira = vi.fn();
+const secrets = new Map();
+vi.mock('@forge/api', () => ({
+  default: { asUser: () => ({ requestJira }) },
+  route: (s, ...v) => s.reduce((a, p, i) => a + p + (v[i] ?? ''), ''),
+  webTrigger: { getUrl: async (key) => `https://x.hello.atlassian-dev.net/${key}` },
+}));
+vi.mock('@forge/kvs', () => ({
+  kvs: { getSecret: async (k) => secrets.get(k), setSecret: async (k, v) => void secrets.set(k, v) },
+}));
+const admin = (yes) =>
+  requestJira.mockResolvedValue({ ok: true, json: async () => ({ permissions: { ADMINISTER: { havePermission: yes } } }) });
+
 const db = await import('../src/db/rules.js');
 const { handler } = await import('../src/resolvers/jira-global-page.js');
 const context = { accountId: 'ctx-user' };
@@ -66,5 +79,32 @@ describe('global page resolvers', () => {
   test('db failure returns a message instead of throwing', async () => {
     db.listRules.mockRejectedValueOnce(new Error('boom'));
     expect((await handler.listRules({ payload: {}, context })).error).toBeTruthy();
+  });
+});
+
+describe('bridge settings', () => {
+  beforeEach(() => secrets.clear());
+
+  test('admin gets the URL and a stable secret; regenerate replaces it', async () => {
+    admin(true);
+    const first = await handler.getBridgeSettings({ context });
+    expect(first.url).toBe('https://x.hello.atlassian-dev.net/rules-bridge');
+    expect(first.secret).toMatch(/^[0-9a-f]{64}$/);
+    expect((await handler.getBridgeSettings({ context })).secret).toBe(first.secret);
+    const next = await handler.regenerateBridgeSecret({ context });
+    expect(next.secret).not.toBe(first.secret);
+    expect((await handler.getBridgeSettings({ context })).secret).toBe(next.secret);
+  });
+
+  test('non-admin gets { error } and no secret, and nothing is generated', async () => {
+    admin(false);
+    for (const fn of ['getBridgeSettings', 'regenerateBridgeSecret']) {
+      const res = await handler[fn]({ context });
+      expect(res.error).toBeTruthy();
+      expect(res).not.toHaveProperty('secret');
+      expect(res).not.toHaveProperty('url');
+    }
+    expect(secrets.size).toBe(0);
+    expect(String(requestJira.mock.calls[0][0])).toContain('mypermissions?permissions=ADMINISTER');
   });
 });

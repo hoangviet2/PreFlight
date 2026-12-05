@@ -3,8 +3,7 @@
 ## Required
 - [ ] Working Forge app deployed to **production**
 - [ ] **Two installation links** for judges (Developer console → app → Distribution): the Jira app on the site and the Bitbucket app on the workspace — tested on a fresh site and workspace
-- [ ] Bridge-config step for judges (`docs/SETUP.md` §7: web trigger URL + shared secret as Forge variables)
-- [ ] State the limitation: Forge variables are set per app environment by the developer, not per installation, so a judge's own Jira and Bitbucket installs can't point at each other until a settings page exists
+- [ ] Bridge step for judges: in Jira, copy the URL and secret from **Bitbucket connection** on the Preflight rules page (site admin); in Bitbucket, paste them into **Workspace settings > Preflight settings** and save
 - [ ] **Demo video** < 5 min, public on **YouTube**, real product, covers bonus specifics
 - [ ] Text description of features and functionality
 - [ ] How the project meets the technology requirement (Forge + Jira, Confluence, Bitbucket, Rovo, Teamwork Graph)
