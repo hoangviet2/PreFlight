@@ -188,6 +188,7 @@ Heavy work (history scan, many files) goes to a **Queue → consumer**, never in
 - Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck), `read:repository:bitbucket`, `write:pullrequest:bitbucket` (add reviewer)
 - Storage: `storage:app`
 - Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
+- `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
 - External fetch (only if option B bridge): web trigger domain in `permissions.external.fetch.backend`
 
 ## 10. Degradation matrix (judge-proofing)

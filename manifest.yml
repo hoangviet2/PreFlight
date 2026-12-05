@@ -14,7 +14,26 @@ modules:
       render: native
       title: Issue panel
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:mcp:
+    - key: preflight-mcp
+      name: Preflight
+      tools:
+        - get-rules
+  action:
+    - key: get-rules
+      name: Get rules
+      function: getRules
+      actionVerb: GET
+      description: Returns the team's Preflight rules. Spike returns one fixed test rule.
+      inputs:
+        files:
+          title: Files
+          type: string
+          required: false
+          description: Ignored by the spike.
   function:
+    - key: getRules
+      handler: index.getRules
     - key: resolver
       handler: jira-global-page.handler
     - key: resolver-2
@@ -30,4 +49,11 @@ app:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
+  rovo:
+    tag: pflight
+    description: Team lessons as rules and checks for code, PRs and AI assistants
+    keywords:
+      - rules
+      - lessons
+      - code-checks
   id: ari:cloud:ecosystem::app/323ba458-b213-4b11-94b8-2fad9ea8c271
