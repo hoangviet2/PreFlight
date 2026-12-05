@@ -101,7 +101,7 @@ resolver.define(
 
 resolver.define(
   'removeDemoData',
-  adminOnly(async ({ context }) => {
+  adminOnly(async () => {
     const out = { created: [], failed: [] };
     for (const key of await searchKeys(`labels = ${DEMO_LABEL}`)) {
       try {
@@ -114,8 +114,7 @@ resolver.define(
     try {
       const demo = (await listRules()).filter((r) => r.isDemo);
       await deleteDemoRules();
-      const url = rulesPageUrl(context);
-      out.created.push(...demo.map((r) => ({ kind: 'rule', code: r.code, url })));
+      out.created.push(...demo.map((r) => ({ kind: 'rule', code: r.code })));
     } catch (e) {
       out.failed.push({ item: 'demo rules', error: e.message });
     }

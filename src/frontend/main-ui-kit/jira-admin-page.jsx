@@ -31,6 +31,9 @@ const Items = ({ title, items }) =>
 
 const Result = ({ result, verb }) => (
   <Stack space="space.100">
+    {!result.created?.length && !result.skipped?.length && !result.failed?.length && (
+      <SectionMessage title={verb === 'Removed' ? 'Nothing to remove' : 'Nothing to add'} />
+    )}
     <Items title={verb} items={result.created} />
     <Items title="Already there (skipped)" items={result.skipped} />
     {result.failed?.length > 0 && (
