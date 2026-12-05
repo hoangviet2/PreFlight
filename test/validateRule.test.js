@@ -48,4 +48,9 @@ describe('validateRule', () => {
     expect(fields(r)).toEqual(['mustContain[0]', 'mustContain[1]', 'mustContain[2]']);
     expect(fields(validateRule({ ...base, mustContain: 'x' }))).toEqual(['mustContain']);
   });
+
+  it('trims patterns and rejects whitespace-only ones', () => {
+    expect(validateRule({ ...base, mustContain: [' a '] }).rule.mustContain).toEqual(['a']);
+    expect(fields(validateRule({ ...base, mustContain: ['   '] }))).toEqual(['mustContain[0]']);
+  });
 });

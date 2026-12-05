@@ -14,7 +14,7 @@ function balancedGlob(glob) {
 }
 
 // Heuristic ReDoS guard: a group containing *, +, {n,} or {n,m} that is itself quantified.
-export function hasNestedQuantifier(p) {
+function hasNestedQuantifier(p) {
   const groups = [false];
   for (let i = 0; i < p.length; i++) {
     const c = p[i];
@@ -42,9 +42,10 @@ function checkPatterns(field, list, errors) {
     errors.push({ field, message: `${field}: must be an array of patterns` });
     return [];
   }
-  list.forEach((p, i) => {
+  const out = list.map((p) => (typeof p === 'string' ? p.trim() : p));
+  out.forEach((p, i) => {
     const f = `${field}[${i}]`;
-    if (typeof p !== 'string' || p === '') return errors.push({ field: f, message: `${f}: pattern is empty` });
+    if (isBlank(p)) return errors.push({ field: f, message: `${f}: pattern is empty` });
     if (p.length > 200) return errors.push({ field: f, message: `${f}: pattern longer than 200 chars "${p}"` });
     try {
       new RegExp(p);
@@ -53,7 +54,7 @@ function checkPatterns(field, list, errors) {
     }
     if (hasNestedQuantifier(p)) errors.push({ field: f, message: `${f}: pattern has nested quantifiers "${p}"` });
   });
-  return list;
+  return out;
 }
 
 export function validateRule(draft = {}) {
