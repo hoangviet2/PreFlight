@@ -6,7 +6,7 @@ vi.mock('@forge/api', async (orig) => ({
   default: { asApp: () => ({ requestBitbucket }) },
 }));
 
-const { getPullRequest, getDiffstat, getDiff, getFileAtCommit } = await import('../src/bitbucket/client.js');
+const { getPullRequest, getDiffstat, getDiff, getFileAtCommit } = await import('../bitbucket/src/bitbucket/client.js');
 
 const res = (body, { status = 200, headers = {} } = {}) => ({
   ok: status >= 200 && status < 300,

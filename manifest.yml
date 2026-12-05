@@ -14,13 +14,6 @@ modules:
       render: native
       title: Issue panel
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
-  bitbucket:repoPullRequestCard:
-    - key: bitbucket-pr-card
-      resource: pr-card-ui
-      resolver:
-        function: resolver-3
-      render: native
-      title: Preflight
   trigger:
     - key: lifecycle-migrate
       function: onLifecycle
@@ -70,20 +63,7 @@ modules:
       handler: jira-global-page.handler
     - key: resolver-2
       handler: jira-issue-panel.handler
-    - key: resolver-3
-      handler: bitbucket-pr-card.handler
-permissions:
-  scopes:
-    - read:pullrequest:bitbucket
-    - read:repository:bitbucket
-    - storage:app
-  external:
-    fetch:
-      backend:
-        - address: '*.hello.atlassian-dev.net'
 resources:
-  - key: pr-card-ui
-    path: src/frontend/main-ui-kit/bitbucket-pr-card.jsx
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
     entry:

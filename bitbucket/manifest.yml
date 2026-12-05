@@ -1,0 +1,30 @@
+modules:
+  bitbucket:repoPullRequestCard:
+    - key: bitbucket-pr-card
+      resource: pr-card-ui
+      resolver:
+        function: resolver
+      render: native
+      title: Preflight
+  function:
+    - key: resolver
+      handler: bitbucket-pr-card.handler
+permissions:
+  scopes:
+    - read:pullrequest:bitbucket
+    - read:repository:bitbucket
+    - storage:app
+  external:
+    fetch:
+      backend:
+        - address: '*.hello.atlassian-dev.net'
+resources:
+  - key: pr-card-ui
+    path: src/frontend/bitbucket-pr-card.jsx
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  # Placeholder: `forge register` in bitbucket/ replaces it (see docs/SETUP.md §7).
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000

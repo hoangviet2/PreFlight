@@ -37,6 +37,8 @@ Manual "Make this a rule" ────┘                                      �
 | TWG read | `api.asUser().requestTeamworkGraph(query)` (GraphQL) | platform | Preview API |
 | TWG write | `graph:connector` + `@forge/teamwork-graph` | platform | VERIFY: live-site spike, RISK_CHECKS step 2 (connector is for external data; whether it can carry our own rules is not settled by docs) |
 
+Two Forge apps: the Jira app (repo root `manifest.yml`, `src/`) is installed on the Jira site; the Bitbucket app (`bitbucket/manifest.yml`, `bitbucket/src/`) is installed on the Bitbucket workspace. One app can't hold both (`Workspace scopes can not be used with site scopes`). Bitbucket code imports shared modules from `src/` as `../../../src/...`.
+
 ## 3. ⚠️ Critical design question: Jira site vs Bitbucket workspace
 
 Forge storage is per **installation**. A Jira site installation and a Bitbucket workspace installation are likely **separate installations with separate Forge SQL databases**. Rules approved in Jira might not be visible to the Bitbucket merge check. **RISK_CHECKS step 3 must settle this on day 1.**
@@ -50,7 +52,7 @@ Options, in order of preference:
 | C. Rules in repo | Approved rules are exported as `.preflight/rules.yml`, committed to the repo (by a human or via a generated PR). Bitbucket side reads the file at the PR's commit. | Transparent, versioned, works offline | Needs a sync step; less "magic" |
 | D. TWG as bridge | Bitbucket side queries published rules via the Teamwork Graph | Elegant, fits theme | Depends on TWG write + query (Preview) |
 
-**Decision: B.** `src/bridge/webtrigger.js` (Jira side) returns approved rules; `src/bridge/fetchRules.js` (Bitbucket side) fetches, verifies and caches them. Requests and responses are HMAC-SHA256 signed over `timestamp.body` with a 5-minute replay window. URL and secret come from Forge variables, not a settings page. C stays the manual fallback.
+**Decision: B.** `src/bridge/webtrigger.js` (Jira app) returns approved rules; `bridge/fetchRules.js` in the Bitbucket app (`bitbucket/src/`) fetches, verifies and caches them. Requests and responses are HMAC-SHA256 signed over `timestamp.body` with a 5-minute replay window. URL and secret come from Forge variables, not a settings page. C stays the manual fallback.
 
 Events: the same `rules-bridge` trigger accepts a signed `POST` with `{ events: [{ ruleCode, type, ref }] }` (`postRuleEvents` on the Bitbucket side). Any violation rejects the whole request with 400: 1-50 events, `type` in `shown|hit|pass_after_hit|acknowledged`, `ruleCode` 1-64 chars, `ref` 1-200 chars; unknown keys are ignored. `actor_type` is always set server-side to `system`. Unknown rule codes are skipped; a row with the same `(rule_id, type, ref)` is not inserted again (`addRuleEventOnce`). Returns signed `{ inserted }`.
 
@@ -147,9 +149,9 @@ Bitbucket REST (via `api.asApp().requestBitbucket(route\`...\`)`):
 - Diff: `/2.0/repositories/{workspace}/{repo_slug}/pullrequests/{id}/diff`
 - File at commit: `/2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}`
 
-Client: `src/bitbucket/client.js` (typed `{ ok, ... }` results, never throws, 10 s timeout, caps above). `src/bitbucket/parseDiff.js` turns the diff into `[{ path, addedLines: [{ line, text }] }]` (new-file line numbers; deleted and binary files omitted).
+Client: `bitbucket/client.js` in the Bitbucket app (`bitbucket/src/`) (typed `{ ok, ... }` results, never throws, 10 s timeout, caps above). `bitbucket/parseDiff.js` turns the diff into `[{ path, addedLines: [{ line, text }] }]` (new-file line numbers; deleted and binary files omitted).
 
-PR card: `src/resolvers/bitbucket-pr-card.js` (`getPrChecks`) reads workspace/repo/PR id from the Forge context only, then bridge rules (`getBridgedRules`) → client (PR, diffstat, diff, file at source commit) → `evaluateRules`, and returns one worst outcome per matching rule. The 008 client only uses `asApp` (`requestBitbucket` from a resolver), so the card reads PR content as the app; it only shows rule results, never raw file content. On an `ok` card it posts a `shown` event per rule and a `hit` per non-PASS rule with `ref = <repoUuid>/pr/<prId>@<sourceCommit>`; failures are swallowed. `pass_after_hit` is not emitted by the stateless card: `computeNearMisses` (`src/checks/nearMiss.js`) derives it from a hit at one commit followed by a hit-free `shown` at a later commit.
+PR card: `resolvers/bitbucket-pr-card.js` in the Bitbucket app (`getPrChecks`) reads workspace/repo/PR id from the Forge context only, then bridge rules (`getBridgedRules`) → client (PR, diffstat, diff, file at source commit) → `evaluateRules`, and returns one worst outcome per matching rule. The 008 client only uses `asApp` (`requestBitbucket` from a resolver), so the card reads PR content as the app; it only shows rule results, never raw file content. On an `ok` card it posts a `shown` event per rule and a `hit` per non-PASS rule with `ref = <repoUuid>/pr/<prId>@<sourceCommit>`; failures are swallowed. `pass_after_hit` is not emitted by the stateless card: `computeNearMisses` (`src/checks/nearMiss.js`) derives it from a hit at one commit followed by a hit-free `shown` at a later commit.
 
 Merge check returns `{ success: boolean, message?: string }`; `success: false` blocks the merge, and a thrown exception counts as a failure (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Response payload").
 
@@ -193,14 +195,21 @@ Heavy work (history scan, many files) goes to a **Queue → consumer**, never in
 
 ## 9. Scopes (starting point — trim to what's used; VERIFY each: per-API scopes need the actual calls, check with `get-api-required-scopes` once code exists)
 
+Jira app (root `manifest.yml`):
+
 - Jira: `read:jira-work`, `write:jira-work`, `read:jira-user`
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
-- Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck; used by `src/bitbucket/client.js` for PR, diffstat and diff), `read:repository:bitbucket` (used by `src/bitbucket/client.js` for file at commit, the `src` route), `write:pullrequest:bitbucket` (add reviewer)
-- Storage: `storage:app` (used by `src/bridge/fetchRules.js` via `@forge/kvs` to cache the last good bridged rules)
 - Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
 - `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
-- External fetch (option B bridge): `*.hello.atlassian-dev.net` in `permissions.external.fetch.backend`, the Forge web trigger host, so the Bitbucket install can call the Jira install's web trigger. Nothing else is allowed.
-- Bridge config: on both environments run `forge variables set --encrypt PREFLIGHT_BRIDGE_SECRET <secret>` (same value on the Jira and Bitbucket installs), and on the Bitbucket side `forge variables set PREFLIGHT_BRIDGE_URL <web trigger URL>` (get it with `forge webtrigger` on the Jira install). Add `-e production` for production.
+- No external fetch.
+
+Bitbucket app (`bitbucket/manifest.yml`; paths below are under `bitbucket/src/`):
+
+- Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck; used by `bitbucket/client.js` for PR, diffstat and diff), `read:repository:bitbucket` (used by `bitbucket/client.js` for file at commit, the `src` route), `write:pullrequest:bitbucket` (add reviewer, not yet declared)
+- Storage: `storage:app` (used by `bridge/fetchRules.js` via `@forge/kvs` to cache the last good bridged rules)
+- External fetch (option B bridge): `*.hello.atlassian-dev.net` in `permissions.external.fetch.backend`, the Forge web trigger host, so the Bitbucket app can call the Jira app's web trigger. Nothing else is allowed.
+
+Bridge config: Jira app gets `PREFLIGHT_BRIDGE_SECRET`; Bitbucket app gets the same `PREFLIGHT_BRIDGE_SECRET` plus `PREFLIGHT_BRIDGE_URL` (from `forge webtrigger create -f rules-bridge` in the root). All set with `forge variables set --encrypt`; add `-e production` for production. Steps: `docs/SETUP.md` §7.
 
 ## 10. Degradation matrix (judge-proofing)
 

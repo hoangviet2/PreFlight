@@ -2,7 +2,7 @@ import Resolver from '@forge/resolver';
 import { getBridgedRules, postRuleEvents } from '../bridge/fetchRules.js';
 import { getDiff, getDiffstat, getFileAtCommit, getPullRequest } from '../bitbucket/client.js';
 import { parseDiff } from '../bitbucket/parseDiff.js';
-import { evaluateRules } from '../checks/engine.js';
+import { evaluateRules } from '../../../src/checks/engine.js';
 
 const RANK = { PASS: 0, WARN: 1, FAIL: 2, ERROR: 3 };
 const TOO_LARGE = 'This PR is too large for Preflight to check (over 50 files or very large files)';
