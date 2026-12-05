@@ -54,6 +54,11 @@ test('owner approval lifts the block', async () => {
   expect(await run(event)).toEqual({ success: true });
 });
 
+test('approvals without the owner keep the block', async () => {
+  bb.getPullRequest.mockResolvedValue(pr(['someone']));
+  expect((await run(event)).success).toBe(false);
+});
+
 test('rule without owner is not lifted by approvals', async () => {
   bridge.getBridgedRules.mockResolvedValue({ ok: true, rules: [rule('PF-1', 'block', { ownerAccount: null })] });
   bb.getPullRequest.mockResolvedValue(pr([undefined, null]));

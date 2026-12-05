@@ -53,6 +53,7 @@ resolver.define(
       targets: r.paths.map((pathGlob) => ({ pathGlob })),
       sources: [{ sourceType: 'manual', sourceRef: 'Preflight rules page' }],
       createdBy: context.accountId,
+      ownerAccount: typeof payload?.ownerAccount === 'string' && payload.ownerAccount ? payload.ownerAccount : context.accountId,
     });
     return { rule };
   }),
@@ -89,6 +90,18 @@ resolver.define(
     const found = await draftOrError(payload?.id);
     if (found.error) return found;
     return { rule: await updateRule(found.rule.id, { status: 'rejected' }) };
+  }),
+);
+
+// Any status: the merge check reads the owner of approved rules.
+resolver.define(
+  'setOwner',
+  safe(async ({ payload }) => {
+    const { id, ownerAccount } = payload ?? {};
+    if (typeof id !== 'string' || !id) return { error: 'Missing rule id.' };
+    if (typeof ownerAccount !== 'string' || !ownerAccount) return { error: 'Pick an owner.' };
+    if (!(await getRuleById(id))) return { error: 'Rule not found.' };
+    return { rule: await updateRule(id, { ownerAccount }) };
   }),
 );
 

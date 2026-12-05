@@ -40,7 +40,7 @@ const { getBridgeConfig, getBridgedRules, postRuleEvents, NOT_CONNECTED } = awai
 const settings = await import('../bitbucket/src/resolvers/bitbucket-settings.js');
 
 const SECRET = 'test-secret';
-const RULES = [{ id: 1, title: 'No raw SQL' }];
+const RULES = [{ id: 1, title: 'No raw SQL', ownerAccount: 'owner-1' }];
 
 beforeEach(() => {
   fetch.mockReset();
@@ -89,6 +89,7 @@ test('webtrigger returns 200 with a verifiable signed body', async () => {
   expect(res.statusCode).toBe(200);
   expect(listRules).toHaveBeenCalledWith({ status: 'approved' });
   expect(JSON.parse(res.body)).toEqual({ rules: RULES });
+  expect(JSON.parse(res.body).rules[0].ownerAccount).toBe('owner-1');
   const h = res.headers;
   expect(verify(SECRET, h['x-preflight-timestamp'][0], res.body, h['x-preflight-signature'][0])).toBe(true);
 });
