@@ -1,2 +1,7 @@
 /factory/jobs/
 /.worktrees/
+node_modules/
+.env
+*.log
+.idea/
+/.forge/

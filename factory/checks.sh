@@ -2,19 +2,15 @@
 # The repo's checks. Exit 0 only when the branch is fit to review.
 #
 # The gate runs this script from the main checkout with the job's worktree as
-# the working directory. Keep it fast, deterministic and non-interactive: no
-# watch modes, no prompts, nothing that rewrites files.
-#
-# INSTALL.md replaces the line below with this project's real commands, e.g.:
-#
-#   npm ci --prefer-offline
-#   npm run lint
-#   npm run typecheck
-#   npm test -- --run
-#   npm run build
+# the working directory. Keep it fast, deterministic and non-interactive.
 set -euo pipefail
 
-# PreFlight has no code, dependencies or test runner yet. Replace this with the
-# real install, lint, typecheck, test and build commands once it does.
+# Forge CLI 16 refuses old Node 22.x: use the version pinned in .nvmrc.
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+if [ -s "$NVM_DIR/nvm.sh" ]; then . "$NVM_DIR/nvm.sh"; nvm use --silent >/dev/null; fi
+
 git diff --check origin/main...HEAD
-echo "No project checks yet: only whitespace errors in the branch's diff are checked."
+npm ci --prefer-offline --no-audit --no-fund --silent
+npm run -s lint
+npm test
+forge lint --non-interactive

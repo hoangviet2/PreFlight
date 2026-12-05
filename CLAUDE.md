@@ -66,6 +66,8 @@ forge logs                       # read function logs
 forge install --upgrade          # after adding scopes/modules
 forge deploy -e production       # before creating the judge install link
 npm test                         # unit tests (check engine, glob matching, SQL queries)
+npm run lint                     # eslint
+bash factory/checks.sh           # everything the factory gate runs (npm ci, lint, test, forge lint)
 ```
 
 ## Where things are documented
