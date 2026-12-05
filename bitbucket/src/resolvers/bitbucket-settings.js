@@ -22,9 +22,9 @@ async function getSettings() {
 // Workspace admins (owner permission) only, checked as the user. Fails closed.
 async function isWorkspaceAdmin(workspace) {
   if (!workspace) return false;
-  const res = await api.asUser().requestBitbucket(route`/2.0/user/permissions/workspaces?q=workspace.uuid="${workspace}"`);
+  const res = await api.asUser().requestBitbucket(route`/2.0/user/workspaces/${workspace}/permission`);
   if (!res.ok) return false;
-  return (await res.json()).values?.[0]?.permission === 'owner';
+  return (await res.json()).permission === 'owner';
 }
 
 async function saveSettings({ url, secret } = {}, context) {

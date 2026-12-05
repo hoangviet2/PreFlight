@@ -209,7 +209,7 @@ Jira app (root `manifest.yml`):
 Bitbucket app (`bitbucket/manifest.yml`; paths below are under `bitbucket/src/`):
 
 - Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck; used by `bitbucket/client.js` for PR, diffstat and diff), `read:repository:bitbucket` (used by `bitbucket/client.js` for file at commit, the `src` route), `write:pullrequest:bitbucket` (add reviewer, not yet declared)
-- User: `read:user:bitbucket` (settings `saveSettings` calls `GET /2.0/user/permissions/workspaces` as the user to require workspace owner; VERIFY with `forge lint` once the app is registered)
+- Workspace: `read:workspace:bitbucket` (settings `saveSettings` calls `GET /2.0/user/workspaces/{workspace}/permission` as the user to require workspace owner; VERIFY with `forge lint` once the app is registered)
 - Storage: `storage:app` (used by `bridge/fetchRules.js` via `@forge/kvs` to cache the last good bridged rules, and by the settings page to store the bridge URL and, with `setSecret`, the secret)
 - External fetch (option B bridge): `*.hello.atlassian-dev.net` in `permissions.external.fetch.backend`, the Forge web trigger host, so the Bitbucket app can call the Jira app's web trigger. Nothing else is allowed.
 

@@ -12,7 +12,7 @@ vi.mock('@forge/api', () => ({
   default: { asUser: () => ({ requestBitbucket }) },
   route: (s, ...v) => s.reduce((a, p, i) => a + p + (v[i] ?? ''), ''),
 }));
-const owner = (permission) => requestBitbucket.mockResolvedValue({ ok: true, json: async () => ({ values: [{ permission }] }) });
+const owner = (permission) => requestBitbucket.mockResolvedValue({ ok: true, json: async () => ({ permission }) });
 vi.mock('@forge/kvs', () => ({
   kvs: {
     get: async (k) => store.get(k),
@@ -270,5 +270,5 @@ test('settings save rejects non-admins and writes nothing', async () => {
   requestBitbucket.mockResolvedValue({ ok: false });
   expect((await settings.handler.saveSettings({ context, payload })).error).toMatch(/admins/);
   expect(store.size + secrets.size).toBe(0);
-  expect(String(requestBitbucket.mock.calls[0][0])).toContain('workspace.uuid="{ws}"');
+  expect(String(requestBitbucket.mock.calls[0][0])).toBe('/2.0/user/workspaces/{ws}/permission');
 });
