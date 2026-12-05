@@ -56,10 +56,12 @@ Result: ______  Decision (A/B/C): ______
 
 ## Step 4 — `rovo:mcp` end to end from Claude Code (1–2 h)
 
-- [ ] Add `rovo:mcp` + one `get-rules` action returning a fixed test rule (spike only).
-- [ ] Deploy, install. In Rovo Studio, can a custom agent call the tool?
-- [ ] As admin: Atlassian Administration → Apps → Sites → site → Connected apps → Preflight → enable tools.
-- [ ] `claude mcp add --transport http preflight https://mcp.atlassian.com/forge/<appId>` → OAuth consent → call the tool from Claude Code.
+- [x] Add `rovo:mcp` + one `get-rules` action returning a fixed test rule (spike only): `manifest.yml`, `src/actions/getRules.js`.
+- [ ] 1. `forge deploy`
+- [ ] 2. `forge install` (pick the dev site; Jira). In Rovo Studio, can a custom agent call the tool?
+- [ ] 3. As admin: Atlassian Administration → Apps → Sites → site → Connected apps → Preflight → enable tools.
+- [ ] 4. `claude mcp add --transport http preflight https://mcp.atlassian.com/forge/<appId>` (appId = UUID after `ari:cloud:ecosystem::app/` in `manifest.yml`) → OAuth consent.
+- [ ] 5. In Claude Code, call the `get_rules` tool; expect the fixed spike rule.
 - [ ] Note the exact URL that worked (docs and older RFC differ).
 
 **Pass:** Claude Code calls `get_rules` successfully.
