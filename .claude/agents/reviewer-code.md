@@ -38,6 +38,8 @@ rewrites files, such as `--fix`.
 
 ## What to look for
 
+Over-building is a finding: code, files, abstractions or dependencies the spec doesn't need, or a re-implementation of something already in the repo or stdlib (`CLAUDE.md` rule 12).
+
 - **Correctness**: it does what the spec's requirements say. Look for edge
   cases, missing awaits, unhandled errors, and off-by-one or wrong-path bugs.
 - **Simplicity**: it is the smallest change that fully meets the spec, with no

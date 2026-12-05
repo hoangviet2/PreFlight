@@ -36,6 +36,7 @@ Full details: `docs/PRODUCT_SPEC.md` and `docs/ARCHITECTURE.md`.
 9. **No secrets in git.** Use `forge variables set --encrypt`. Never commit `.env`, API tokens or tunnel configs.
 10. **Small, reviewable commits.** Run `npm run lint`, `npm test` and `forge lint` before committing.
 11. Items marked **VERIFY** in docs are unconfirmed. Confirm with the Forge MCP server or a quick spike before building on them, then update the doc.
+12. **Smallest change that fully solves the task.** Reuse what's in the repo, then the standard library, then native platform/Forge features, then installed deps; add a dependency only when a few lines can't do it. No speculative abstractions, config or scaffolding "for later". Fewest files, shortest diff. Keep prose short: specs, reports and reviews say what matters and stop. Never cut validation, security, error handling or the required UI states to get there.
 
 ## Repo layout (target)
 

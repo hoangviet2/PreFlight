@@ -43,6 +43,8 @@ other jobs.
 
 ## Build
 
+Write the smallest diff that meets every acceptance criterion (`CLAUDE.md` rule 12): reuse before writing, no extra abstractions, files or deps. Keep build.md terse.
+
 - Run `cd <worktree> && git branch --show-current` first. It must print the
   branch from your prompt. If it doesn't, stop and write a BLOCKED build.md.
 - In round 1, run the setup AGENTS.md gives for a fresh checkout (installing

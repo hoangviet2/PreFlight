@@ -64,6 +64,8 @@ The approver escalates to a human when one of these is a product decision.
 
 ## Rules
 
+Keep the spec short and ask for the smallest change that meets the scope (`CLAUDE.md` rule 12). Don't add requirements intake didn't scope.
+
 - `## Summary` comes right after the issue line: 3 to 5 short bullets a human
   can skim on the dashboard. The detail goes in the sections below it.
 - Don't stop to ask. Intake already asked the author everything only they
