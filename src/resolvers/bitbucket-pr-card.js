@@ -1,0 +1,70 @@
+import Resolver from '@forge/resolver';
+import { getBridgedRules } from '../bridge/fetchRules.js';
+import { getDiff, getDiffstat, getFileAtCommit, getPullRequest } from '../bitbucket/client.js';
+import { parseDiff } from '../bitbucket/parseDiff.js';
+import { evaluateRules } from '../checks/engine.js';
+
+const RANK = { PASS: 0, WARN: 1, FAIL: 2, ERROR: 3 };
+const TOO_LARGE = 'This PR is too large for Preflight to check (over 50 files or very large files)';
+const ERROR = 'Preflight could not check this PR right now. Try again in a moment.';
+
+export async function getPrChecks(context) {
+  // Ids come only from the Forge context, never the payload.
+  const ext = context?.extension ?? {};
+  const workspace = ext.workspace?.uuid;
+  const repo = ext.repository?.uuid;
+  const prId = ext.pullRequest?.id;
+  if (!workspace || !repo || !prId) return { status: 'error', message: ERROR };
+
+  const bridge = await getBridgedRules();
+  if (!bridge.ok && !bridge.rules.length) return { status: 'error', message: bridge.message };
+  const warning = bridge.ok ? undefined : bridge.message;
+
+  const [pr, stat, diff] = await Promise.all([
+    getPullRequest(workspace, repo, prId),
+    getDiffstat(workspace, repo, prId),
+    getDiff(workspace, repo, prId),
+  ]);
+  if (!pr.ok || !stat.ok || !diff.ok) return { status: 'error', message: ERROR };
+  if (stat.partial) return { status: 'too_large', message: TOO_LARGE };
+
+  const added = new Map(parseDiff(diff.text).map((f) => [f.path, f.addedLines]));
+  const changedFiles = stat.files
+    .filter((f) => f.status !== 'removed')
+    .map((f) => ({ path: f.path, addedLines: added.get(f.path) ?? [] }));
+  let skipped = false;
+  const fetchFile = async (path) => {
+    const r = await getFileAtCommit(workspace, repo, pr.sourceCommit, path);
+    if (!r.ok) throw new Error(r.message);
+    if (r.skipped) skipped = true;
+    return r.text ?? '';
+  };
+  const { partial, results } = await evaluateRules(bridge.rules, changedFiles, fetchFile);
+  if (partial || skipped) return { status: 'too_large', message: TOO_LARGE };
+
+  const rules = bridge.rules
+    .map((rule) => {
+      const own = results.filter((r) => r.code === rule.code);
+      if (!own.length) return null;
+      const outcome = own.reduce((w, r) => (RANK[r.status] > RANK[w] ? r.status : w), 'PASS');
+      return { rule, outcome, reasons: own.filter((r) => r.status === outcome).map((r) => `${r.file}: ${r.reason}`) };
+    })
+    .filter(Boolean)
+    .sort((a, b) => RANK[b.outcome] - RANK[a.outcome]);
+  if (!rules.length) return { status: 'empty', message: warning };
+
+  const failing = rules.filter((r) => r.outcome !== 'PASS').length;
+  const summary = failing ? `${failing} of ${rules.length} rules failing` : `All ${rules.length} rules pass`;
+  return { status: 'ok', summary, rules, message: warning };
+}
+
+const resolver = new Resolver();
+resolver.define('getPrChecks', async ({ context }) => {
+  try {
+    return await getPrChecks(context);
+  } catch {
+    return { status: 'error', message: ERROR };
+  }
+});
+
+export const handler = resolver.getDefinitions();

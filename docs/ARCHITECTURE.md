@@ -147,6 +147,8 @@ Bitbucket REST (via `api.asApp().requestBitbucket(route\`...\`)`):
 
 Client: `src/bitbucket/client.js` (typed `{ ok, ... }` results, never throws, 10 s timeout, caps above). `src/bitbucket/parseDiff.js` turns the diff into `[{ path, addedLines: [{ line, text }] }]` (new-file line numbers; deleted and binary files omitted).
 
+PR card: `src/resolvers/bitbucket-pr-card.js` (`getPrChecks`) reads workspace/repo/PR id from the Forge context only, then bridge rules (`getBridgedRules`) → client (PR, diffstat, diff, file at source commit) → `evaluateRules`, and returns one worst outcome per matching rule. The 008 client only uses `asApp` (`requestBitbucket` from a resolver), so the card reads PR content as the app; it only shows rule results, never raw file content.
+
 Merge check returns `{ success: boolean, message?: string }`; `success: false` blocks the merge, and a thrown exception counts as a failure (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Response payload").
 
 ## 6. Actions (Rovo agent + MCP tools)
