@@ -25,7 +25,7 @@ Full details: `docs/PRODUCT_SPEC.md` and `docs/ARCHITECTURE.md`.
 
 ## Golden rules for Claude Code
 
-1. **Check Forge docs before writing manifest or platform code.** Use the Forge MCP server (`forge` MCP, see `docs/SETUP.md`): `forge-modules-list`, `forge-app-manifest-guide`, `search-forge-docs`. Module fields change; never guess.
+1. **Check Forge docs before writing manifest or platform code.** Use the Forge MCP server (`forge` MCP, see `docs/SETUP.md`): `list-forge-modules`, `forge-app-manifest-guide`, `search-forge-docs`. Module fields change; never guess.
 2. **Never fake data in the product.** Demo data is created by the seeder through real APIs. No hardcoded rule lists, PRs or stats in UI code.
 3. **UI Kit first** (`@forge/react`) for native Atlassian look. Use Custom UI only if UI Kit truly can't do it.
 4. **One rule card component** everywhere (rule, why, sources, owner, check). Same anatomy in Jira, Bitbucket, admin page.
