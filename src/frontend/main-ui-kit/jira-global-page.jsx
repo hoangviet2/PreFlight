@@ -220,12 +220,13 @@ const App = () => {
   const [filter, setFilter] = useState(undefined);
   const [state, setState] = useState({ loading: true });
   const [creating, setCreating] = useState(false);
+  const accountId = useProductContext()?.accountId;
 
   const load = async () => {
     setState({ loading: true });
     try {
       const res = await invoke('listRules', { status: filter });
-      setState(res.error ? { error: res.error } : { rules: res.rules });
+      setState(res.error ? { error: res.error } : { rules: res.rules, isAdmin: res.isAdmin });
     } catch {
       setState({ error: 'Could not load rules.' });
     }
@@ -258,7 +259,7 @@ const App = () => {
         {state.rules.map((r) => (
           <RuleCard key={r.id} rule={r}>
             {r.status === 'draft' && <DraftActions rule={r} onChanged={load} />}
-            <OwnerControl rule={r} onChanged={load} />
+            {(state.isAdmin || (accountId && r.ownerAccount === accountId)) && <OwnerControl rule={r} onChanged={load} />}
           </RuleCard>
         ))}
       </Stack>

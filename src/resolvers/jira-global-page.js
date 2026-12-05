@@ -35,7 +35,9 @@ resolver.define(
   safe(async ({ payload }) => {
     const status = STATUSES.includes(payload?.status) ? payload.status : undefined;
     const rows = await listRules({ status });
-    return { rules: await Promise.all(rows.map((r) => getRuleById(r.id))) };
+    const rules = await Promise.all(rows.map((r) => getRuleById(r.id)));
+    // Lets the page offer "Change owner" only to those setOwner accepts.
+    return { rules, isAdmin: await isJiraAdmin() };
   }),
 );
 
@@ -93,14 +95,17 @@ resolver.define(
   }),
 );
 
-// Any status: the merge check reads the owner of approved rules.
+// Any status: the merge check reads the owner of approved rules. Only the current owner or a Jira admin.
 resolver.define(
   'setOwner',
-  safe(async ({ payload }) => {
+  safe(async ({ payload, context }) => {
     const { id, ownerAccount } = payload ?? {};
     if (typeof id !== 'string' || !id) return { error: 'Missing rule id.' };
     if (typeof ownerAccount !== 'string' || !ownerAccount) return { error: 'Pick an owner.' };
-    if (!(await getRuleById(id))) return { error: 'Rule not found.' };
+    const rule = await getRuleById(id);
+    if (!rule) return { error: 'Rule not found.' };
+    if (rule.ownerAccount !== context.accountId && !(await isJiraAdmin()))
+      return { error: 'Only the rule owner or a Jira admin can change the owner.', forbidden: true };
     return { rule: await updateRule(id, { ownerAccount }) };
   }),
 );

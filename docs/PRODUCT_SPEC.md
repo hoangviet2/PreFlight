@@ -76,7 +76,7 @@ Priority: **P0** = must ship for submission · **P1** = ship if on schedule · *
 
 ### F3. Approve rules (P0)
 - As an owner, I approve / edit / reject drafts in one click — on the Jira issue (issue panel) and in **batch** on the library page ("Approve 12 in 2 minutes").
-- A rule created on the rules page is owned by its creator by default; anyone with page access can pick another owner on create or change it later ("Change owner").
+- A rule created on the rules page is owned by its creator by default; the creator can pick another owner on create, and the current owner or a Jira admin can change it later ("Change owner").
 - AC: approval records who/when; edited checks are validated (regex compiles, glob valid) before saving.
 
 ### F4. Check engine on pull requests (P0)
