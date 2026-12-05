@@ -6,6 +6,13 @@ modules:
         function: resolver
       render: native
       title: Preflight rules
+  jira:adminPage:
+    - key: jira-admin-page
+      resource: main-ui-kit/entry-3
+      resolver:
+        function: resolver-3
+      render: native
+      title: Preflight demo data
   jira:issuePanel:
     - key: jira-issue-panel
       resource: main-ui-kit/entry-2
@@ -63,9 +70,12 @@ modules:
       handler: jira-global-page.handler
     - key: resolver-2
       handler: jira-issue-panel.handler
+    - key: resolver-3
+      handler: jira-admin-page.handler
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work
     - storage:app
 resources:
   - key: main-ui-kit
@@ -73,6 +83,7 @@ resources:
     entry:
       entry: jira-global-page.jsx
       entry-2: jira-issue-panel.jsx
+      entry-3: jira-admin-page.jsx
 app:
   runtime:
     name: nodejs24.x

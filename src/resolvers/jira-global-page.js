@@ -1,26 +1,15 @@
 import ResolverModule from '@forge/resolver';
 // "type": "module" makes Forge's bundler hand back the CJS exports object, not the class; vitest hands back the class.
 const Resolver = ResolverModule.default ?? ResolverModule;
-import api, { route, webTrigger } from '@forge/api';
+import { webTrigger } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { randomBytes } from 'node:crypto';
 import { createRule, getRuleById, listRules, updateRule } from '../db/rules.js';
 import { validateRule } from '../checks/validateRule.js';
+import { adminOnly, safe, toCheck } from './shared.js';
 
 const resolver = new Resolver();
 const STATUSES = ['draft', 'approved', 'rejected', 'stale'];
-
-const toCheck = (r) => ({ files: r.paths, must_contain: r.mustContain, must_not_contain: r.mustNotContain, action: r.action });
-
-// Every resolver returns { error } instead of throwing, so the page never crashes.
-const safe = (fn) => async (req) => {
-  try {
-    return await fn(req);
-  } catch (e) {
-    console.error(e);
-    return { error: 'Something went wrong. Try again.' };
-  }
-};
 
 async function draftOrError(id) {
   if (typeof id !== 'string' || !id) return { error: 'Missing rule id.' };
@@ -92,16 +81,6 @@ resolver.define(
   }),
 );
 
-// Bitbucket connection: Jira admins only, checked as the user before anything else.
-async function isJiraAdmin() {
-  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
-  if (!res.ok) return false;
-  return (await res.json()).permissions?.ADMINISTER?.havePermission === true;
-}
-
-const adminOnly = (fn) =>
-  safe(async (req) => ((await isJiraAdmin()) ? fn(req) : { error: 'Only Jira admins can manage the Bitbucket connection.', forbidden: true }));
-
 async function bridgeSettings(regenerate) {
   let secret = regenerate ? null : await kvs.getSecret('bridge-secret');
   if (!secret) {
@@ -111,7 +90,8 @@ async function bridgeSettings(regenerate) {
   return { url: await webTrigger.getUrl('rules-bridge'), secret };
 }
 
-resolver.define('getBridgeSettings', adminOnly(() => bridgeSettings(false)));
-resolver.define('regenerateBridgeSecret', adminOnly(() => bridgeSettings(true)));
+const BRIDGE_ADMINS = 'Only Jira admins can manage the Bitbucket connection.';
+resolver.define('getBridgeSettings', adminOnly(() => bridgeSettings(false), BRIDGE_ADMINS));
+resolver.define('regenerateBridgeSecret', adminOnly(() => bridgeSettings(true), BRIDGE_ADMINS));
 
 export const handler = resolver.getDefinitions();
