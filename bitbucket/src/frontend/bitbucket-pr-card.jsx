@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, { Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { RuleCard } from '../../shared/RuleCard.jsx';
+import { RuleCard } from '../../../src/shared/RuleCard.jsx';
 
 const OUTCOME = { PASS: 'success', FAIL: 'removed', WARN: 'moved', ERROR: 'default' };
 

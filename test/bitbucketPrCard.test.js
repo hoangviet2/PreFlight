@@ -11,17 +11,17 @@ vi.mock('@forge/resolver', () => ({
     }
   },
 }));
-vi.mock('../src/bridge/fetchRules.js', () => ({ getBridgedRules: vi.fn() }));
-vi.mock('../src/bitbucket/client.js', () => ({
+vi.mock('../bitbucket/src/bridge/fetchRules.js', () => ({ getBridgedRules: vi.fn() }));
+vi.mock('../bitbucket/src/bitbucket/client.js', () => ({
   getPullRequest: vi.fn(),
   getDiffstat: vi.fn(),
   getDiff: vi.fn(),
   getFileAtCommit: vi.fn(),
 }));
 
-const bridge = await import('../src/bridge/fetchRules.js');
-const bb = await import('../src/bitbucket/client.js');
-const { handler } = await import('../src/resolvers/bitbucket-pr-card.js');
+const bridge = await import('../bitbucket/src/bridge/fetchRules.js');
+const bb = await import('../bitbucket/src/bitbucket/client.js');
+const { handler } = await import('../bitbucket/src/resolvers/bitbucket-pr-card.js');
 
 const context = { extension: { workspace: { uuid: '{ws}' }, repository: { uuid: '{repo}' }, pullRequest: { id: 7 } } };
 const rule = (code, files, extra) => ({ code, check: { action: 'block', files, ...extra } });

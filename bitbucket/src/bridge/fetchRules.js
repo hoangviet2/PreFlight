@@ -1,6 +1,6 @@
 import { fetch } from '@forge/api';
 import { kvs } from '@forge/kvs';
-import { sign, verify } from './sign.js';
+import { sign, verify } from '../../../src/bridge/sign.js';
 
 const TIMEOUT_MS = 10000;
 const CACHE_KEY = 'bridged-rules';

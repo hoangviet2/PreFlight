@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { parseDiff } from '../src/bitbucket/parseDiff.js';
+import { parseDiff } from '../bitbucket/src/bitbucket/parseDiff.js';
 
 const fixture = `diff --git a/new.js b/new.js
 new file mode 100644

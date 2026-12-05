@@ -11,7 +11,7 @@ vi.mock('../src/db/rules.js', () => ({ listRules }));
 
 const { sign, verify } = await import('../src/bridge/sign.js');
 const { rulesWebtrigger } = await import('../src/bridge/webtrigger.js');
-const { getBridgedRules } = await import('../src/bridge/fetchRules.js');
+const { getBridgedRules } = await import('../bitbucket/src/bridge/fetchRules.js');
 
 const SECRET = 'test-secret';
 const RULES = [{ id: 1, title: 'No raw SQL' }];
