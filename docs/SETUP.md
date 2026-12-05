@@ -179,27 +179,23 @@ git add . && git commit -m "Scaffold Preflight Forge app"
 
 ## 7. Deploy and install (development)
 
-```bash
-forge lint
-forge deploy                                  # development environment
-forge install                                 # choose product: Jira, then your site
-forge install                                 # again: product Confluence, same site (if Confluence modules are used)
-forge install                                 # again: product Bitbucket, choose your workspace
-```
+Preflight is two Forge apps: the Jira app in the repo root and the Bitbucket app in `bitbucket/`.
 
-If `forge site provision` was used, you can also try:
+1. `cd bitbucket && forge register` (rewrites the placeholder `app.id`)
+2. `forge deploy` in the root and in `bitbucket/`
+3. `forge install` the root app on the Jira site, and the `bitbucket/` app on the Bitbucket workspace
+4. `forge webtrigger create -f rules-bridge` in the root to get the URL
+5. Root: `forge variables set --encrypt PREFLIGHT_BRIDGE_SECRET <secret>`
+6. `bitbucket/`: `forge variables set --encrypt PREFLIGHT_BRIDGE_SECRET <same secret>` and `forge variables set --encrypt PREFLIGHT_BRIDGE_URL <url>`
+7. Redeploy both apps (`forge deploy` in each) so the variables apply
 
-```bash
-forge install --demo-site
-```
-
-After adding scopes or modules later:
+After adding scopes or modules later, in the affected app's folder:
 
 ```bash
 forge deploy && forge install --upgrade
 ```
 
-**VERIFY (RISK_CHECKS step 3):** that one app can be installed into a Jira site *and* a Bitbucket workspace and share data. If not, see the fallback in `docs/ARCHITECTURE.md`.
+Once the Bitbucket app is registered, a maintainer should add `(cd bitbucket && forge lint --non-interactive)` to `factory/checks.sh`.
 
 ---
 
@@ -250,15 +246,19 @@ Only if the day-1 Slack check passes (RISK_CHECKS step 5).
 
 ---
 
-## 11. Production deploy + judge install link (by Dec 19)
+## 11. Production deploy + judge install links (by Dec 19)
+
+Run in the root (Jira app) and again in `bitbucket/` (Bitbucket app):
 
 ```bash
 forge deploy -e production
-forge install -e production    # onto a FRESH test site to rehearse the judge experience
+forge install -e production    # Jira app on a FRESH test site; Bitbucket app on a fresh workspace
 ```
 
+Set the bridge variables from §7 with `-e production` on both apps, then redeploy both.
+
 Then create the installation link:
-- developer.atlassian.com → **Developer console** → your app → **Distribution** → enable sharing → copy the **installation link**.
+- developer.atlassian.com → **Developer console** → your app → **Distribution** → enable sharing → copy the **installation link**. Do this for both apps.
 - Guide: https://developer.atlassian.com/platform/forge/distribute-your-apps/
 
 - [ ] Ask someone who has never seen the app to install it on a fresh site using only the README. Time it. Fix every stumble.

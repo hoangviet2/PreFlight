@@ -41,7 +41,8 @@ Full details: `docs/PRODUCT_SPEC.md` and `docs/ARCHITECTURE.md`.
 ## Repo layout (target)
 
 ```
-manifest.yml              # real manifest (start from docs/manifest.draft.yml)
+manifest.yml              # Jira app manifest (start from docs/manifest.draft.yml)
+bitbucket/                # Bitbucket app: manifest.yml plus Bitbucket-only code in bitbucket/src/
 src/
   index.js                # function exports (handlers)
   actions/                # Rovo + MCP action handlers (get_rules, report_near_miss, propose_rule, create_draft_rule, ...)
@@ -59,12 +60,14 @@ docs/                     # all planning docs (this pack)
 ## Common commands
 
 ```bash
-forge lint                       # validate manifest + code
-forge deploy                     # deploy to development
+forge lint                       # Jira app (root): validate manifest + code
+forge deploy                     # Jira app: deploy to development
 forge tunnel                     # live-reload against your dev site
 forge logs                       # read function logs
 forge install --upgrade          # after adding scopes/modules
-forge deploy -e production       # before creating the judge install link
+forge deploy -e production       # before creating the judge install links
+cd bitbucket && forge lint       # Bitbucket app: same forge commands, run in bitbucket/
+cd bitbucket && forge deploy
 npm test                         # unit tests (check engine, glob matching, SQL queries)
 npm run lint                     # eslint
 bash factory/checks.sh           # everything the factory gate runs (npm ci, lint, test, forge lint)

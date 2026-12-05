@@ -21,21 +21,23 @@ Manual "Make this a rule" ────┘                                      �
 
 ## 2. Modules (target) — see `docs/manifest.draft.yml`
 
-| Concern | Module(s) | Product | Status |
-|---|---|---|---|
-| Preflight agent | `rovo:agent` | Rovo | confirmed fields: key, name, description, icon, prompt, conversationStarters, actions, skills, followUpPrompt |
-| Agent + MCP tools | `action` (×N) | Rovo | confirmed: key, name, function, actionVerb, description, inputs |
-| MCP exposure | `rovo:mcp` (max 1 per app, ≤ 50 tools) | Rovo | Preview; external clients need admin enablement |
-| Rule approval on issue | `jira:issuePanel` (UI Kit) | Jira | standard |
-| Library, batch approval, near-miss counter | `jira:globalPage` (UI Kit) | Jira | standard |
-| Seeder + settings | `jira:adminPage` (UI Kit) | Jira | standard |
-| PR card | `bitbucket:repoPullRequestCard` (UI Kit) | Bitbucket | confirmed module name |
-| Merge check | `bitbucket:mergeCheck` | Bitbucket | confirmed; requires `read:pullrequest:bitbucket`; workspace admin must enable custom merge checks |
-| Lesson listeners | `trigger` | Jira / Confluence / Bitbucket | confirmed, see section 8 |
-| Background jobs | `consumer` + `@forge/events` Queue; `scheduledTrigger` | platform | standard |
-| Storage | `sql` (Forge SQL) | platform | standard; migrations via `migrationRunner` |
-| TWG read | `api.asUser().requestTeamworkGraph(query)` (GraphQL) | platform | Preview API |
-| TWG write | `graph:connector` + `@forge/teamwork-graph` | platform | VERIFY: live-site spike, RISK_CHECKS step 2 (connector is for external data; whether it can carry our own rules is not settled by docs) |
+| Concern | Module(s) | Product | App | Status |
+|---|---|---|---|---|
+| Preflight agent | `rovo:agent` | Rovo | Jira | confirmed fields: key, name, description, icon, prompt, conversationStarters, actions, skills, followUpPrompt |
+| Agent + MCP tools | `action` (×N) | Rovo | Jira | confirmed: key, name, function, actionVerb, description, inputs |
+| MCP exposure | `rovo:mcp` (max 1 per app, ≤ 50 tools) | Rovo | Jira | Preview; external clients need admin enablement |
+| Rule approval on issue | `jira:issuePanel` (UI Kit) | Jira | Jira | standard |
+| Library, batch approval, near-miss counter | `jira:globalPage` (UI Kit) | Jira | Jira | standard |
+| Seeder + settings | `jira:adminPage` (UI Kit) | Jira | Jira | standard |
+| PR card | `bitbucket:repoPullRequestCard` (UI Kit) | Bitbucket | Bitbucket | confirmed module name |
+| Merge check | `bitbucket:mergeCheck` | Bitbucket | Bitbucket | confirmed; requires `read:pullrequest:bitbucket`; workspace admin must enable custom merge checks |
+| Lesson listeners | `trigger` | Jira / Confluence / Bitbucket | Jira | confirmed, see section 8 |
+| Background jobs | `consumer` + `@forge/events` Queue; `scheduledTrigger` | platform | Jira | standard |
+| Storage | `sql` (Forge SQL) | platform | Jira | standard; migrations via `migrationRunner` |
+| TWG read | `api.asUser().requestTeamworkGraph(query)` (GraphQL) | platform | Jira | Preview API |
+| TWG write | `graph:connector` + `@forge/teamwork-graph` | platform | Jira | VERIFY: live-site spike, RISK_CHECKS step 2 (connector is for external data; whether it can carry our own rules is not settled by docs) |
+
+Two Forge apps: the Jira app (repo root `manifest.yml`, `src/`) is installed on the Jira site; the Bitbucket app (`bitbucket/manifest.yml`, `bitbucket/src/`) is installed on the Bitbucket workspace. One app can't hold both (`Workspace scopes can not be used with site scopes`). Bitbucket code imports shared modules from `src/` as `../../../src/...`.
 
 ## 3. ⚠️ Critical design question: Jira site vs Bitbucket workspace
 
@@ -43,14 +45,14 @@ Forge storage is per **installation**. A Jira site installation and a Bitbucket 
 
 Options, in order of preference:
 
-| Option | How | Pros | Cons |
-|---|---|---|---|
-| A. Shared store works | If cross-product install shares storage | Simplest | Unlikely; VERIFY: live-site spike, RISK_CHECKS step 3 |
-| B. Web trigger bridge **(chosen)** | Jira install exposes a `webtrigger` returning approved rules (JSON, signed with a shared secret). Bitbucket repo settings page stores URL + secret. Bitbucket functions fetch rules (egress to the web trigger domain) and cache them. Near-miss events posted back the same way. | Works with standard Forge features | Admin setup step; egress permission; secret management |
-| C. Rules in repo | Approved rules are exported as `.preflight/rules.yml`, committed to the repo (by a human or via a generated PR). Bitbucket side reads the file at the PR's commit. | Transparent, versioned, works offline | Needs a sync step; less "magic" |
-| D. TWG as bridge | Bitbucket side queries published rules via the Teamwork Graph | Elegant, fits theme | Depends on TWG write + query (Preview) |
+| Option | How | Pros | Jira | Cons |
+|---|---|---|---| | Jira
+| A. Shared store works | If cross-product install shares storage | Simplest | Jira | Unlikely; VERIFY: live-site spike, RISK_CHECKS step 3 |
+| B. Web trigger bridge **(chosen)** | Jira install exposes a `webtrigger` returning approved rules (JSON, signed with a shared secret). Bitbucket repo settings page stores URL + secret. Bitbucket functions fetch rules (egress to the web trigger domain) and cache them. Near-miss events posted back the same way. | Works with standard Forge features | Jira | Admin setup step; egress permission; secret management |
+| C. Rules in repo | Approved rules are exported as `.preflight/rules.yml`, committed to the repo (by a human or via a generated PR). Bitbucket side reads the file at the PR's commit. | Transparent, versioned, works offline | Jira | Needs a sync step; less "magic" |
+| D. TWG as bridge | Bitbucket side queries published rules via the Teamwork Graph | Elegant, fits theme | Jira | Depends on TWG write + query (Preview) |
 
-**Decision: B.** `src/bridge/webtrigger.js` (Jira side) returns approved rules; `src/bridge/fetchRules.js` (Bitbucket side) fetches, verifies and caches them. Requests and responses are HMAC-SHA256 signed over `timestamp.body` with a 5-minute replay window. URL and secret come from Forge variables, not a settings page. C stays the manual fallback.
+**Decision: B.** `src/bridge/webtrigger.js` (Jira app) returns approved rules; `bridge/fetchRules.js` in the Bitbucket app (`bitbucket/src/`) fetches, verifies and caches them. Requests and responses are HMAC-SHA256 signed over `timestamp.body` with a 5-minute replay window. URL and secret come from Forge variables, not a settings page. C stays the manual fallback.
 
 ## 4. Data model (Forge SQL, MySQL dialect)
 
@@ -145,9 +147,9 @@ Bitbucket REST (via `api.asApp().requestBitbucket(route\`...\`)`):
 - Diff: `/2.0/repositories/{workspace}/{repo_slug}/pullrequests/{id}/diff`
 - File at commit: `/2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}`
 
-Client: `src/bitbucket/client.js` (typed `{ ok, ... }` results, never throws, 10 s timeout, caps above). `src/bitbucket/parseDiff.js` turns the diff into `[{ path, addedLines: [{ line, text }] }]` (new-file line numbers; deleted and binary files omitted).
+Client: `bitbucket/client.js` in the Bitbucket app (`bitbucket/src/`) (typed `{ ok, ... }` results, never throws, 10 s timeout, caps above). `bitbucket/parseDiff.js` turns the diff into `[{ path, addedLines: [{ line, text }] }]` (new-file line numbers; deleted and binary files omitted).
 
-PR card: `src/resolvers/bitbucket-pr-card.js` (`getPrChecks`) reads workspace/repo/PR id from the Forge context only, then bridge rules (`getBridgedRules`) → client (PR, diffstat, diff, file at source commit) → `evaluateRules`, and returns one worst outcome per matching rule. The 008 client only uses `asApp` (`requestBitbucket` from a resolver), so the card reads PR content as the app; it only shows rule results, never raw file content.
+PR card: `resolvers/bitbucket-pr-card.js` in the Bitbucket app (`getPrChecks`) reads workspace/repo/PR id from the Forge context only, then bridge rules (`getBridgedRules`) → client (PR, diffstat, diff, file at source commit) → `evaluateRules`, and returns one worst outcome per matching rule. The 008 client only uses `asApp` (`requestBitbucket` from a resolver), so the card reads PR content as the app; it only shows rule results, never raw file content.
 
 Merge check returns `{ success: boolean, message?: string }`; `success: false` blocks the merge, and a thrown exception counts as a failure (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Response payload").
 
@@ -155,15 +157,15 @@ Merge check returns `{ success: boolean, message?: string }`; `success: false` b
 
 `rovo:mcp` exposes existing `action` modules as tools; the agent uses the same actions.
 
-| Action key | Verb | Inputs | Used by | Does |
-|---|---|---|---|---|
-| `get-rules` | GET | `files` (string, comma-separated paths) | agent, MCP | Approved rules whose targets match |
-| `report-near-miss` | CREATE | `ruleCode`, `summary`, `ref` | MCP | Logs AI near miss event |
-| `propose-rule` | CREATE | `title`, `why`, `paths`, `sourceRef` | MCP, agent | Creates a **draft** (ai_proposal source) |
-| `list-lesson-sources` | GET | `since` (optional) | agent | Postmortems/incidents/reverts not yet drafted |
-| `read-lesson-source` | GET | `sourceRef` | agent | Returns text of a postmortem/issue for the agent to reason over |
-| `create-draft-rule` | CREATE | `title`, `why`, `paths`, `mustContain`, `mustNotContain`, `action`, `sourceRefs`, `owner` | agent | Validates + stores draft |
-| `explain-rule` | GET | `ruleCode` | agent | Rule card as text, with sources |
+| Action key | Verb | Inputs | Jira | Used by | Does |
+|---|---|---|---|---| | Jira
+| `get-rules` | GET | `files` (string, comma-separated paths) | Jira | agent, MCP | Approved rules whose targets match |
+| `report-near-miss` | CREATE | `ruleCode`, `summary`, `ref` | Jira | MCP | Logs AI near miss event |
+| `propose-rule` | CREATE | `title`, `why`, `paths`, `sourceRef` | Jira | MCP, agent | Creates a **draft** (ai_proposal source) |
+| `list-lesson-sources` | GET | `since` (optional) | Jira | agent | Postmortems/incidents/reverts not yet drafted |
+| `read-lesson-source` | GET | `sourceRef` | Jira | agent | Returns text of a postmortem/issue for the agent to reason over |
+| `create-draft-rule` | CREATE | `title`, `why`, `paths`, `mustContain`, `mustNotContain`, `action`, `sourceRefs`, `owner` | Jira | agent | Validates + stores draft |
+| `explain-rule` | GET | `ruleCode` | Jira | agent | Rule card as text, with sources |
 
 Input types: `string`, `integer`, `number`, `boolean`; no arrays (https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/). Use comma-separated strings for lists.
 
@@ -180,35 +182,42 @@ Agent prompt essentials (in `src/agent/prompt.txt`):
 
 ## 8. Events / triggers
 
-| Source | Event | Handler |
-|---|---|---|
-| Jira | `avi:jira:updated:issue` (https://developer.atlassian.com/platform/forge/events-reference/jira/) (status → Reopened, or incident resolved) | `onIssueUpdated` → lesson_sources |
-| Confluence | `avi:confluence:created:page` (https://developer.atlassian.com/platform/forge/events-reference/confluence/) (label `postmortem`) | `onPageCreated` → lesson_sources |
-| Bitbucket | `avi:bitbucket:fulfilled:pullrequest` (PR merged; filter title starting "Revert"; needs `read:pullrequest:bitbucket`, https://developer.atlassian.com/platform/forge/events-reference/bitbucket/) | `onPullRequestFulfilled` → lesson_sources |
-| Bitbucket merge check | triggers `on-code-pushed`, `on-merge`, `on-reviewer-status-changed` (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Triggers") | `runChecks` |
+| Source | Event | Handler | | Jira
+|---|---|---| | Jira
+| Jira | `avi:jira:updated:issue` (https://developer.atlassian.com/platform/forge/events-reference/jira/) (status → Reopened, or incident resolved) | `onIssueUpdated` → lesson_sources | | Jira
+| Confluence | `avi:confluence:created:page` (https://developer.atlassian.com/platform/forge/events-reference/confluence/) (label `postmortem`) | `onPageCreated` → lesson_sources | | Jira
+| Bitbucket | `avi:bitbucket:fulfilled:pullrequest` (PR merged; filter title starting "Revert"; needs `read:pullrequest:bitbucket`, https://developer.atlassian.com/platform/forge/events-reference/bitbucket/) | `onPullRequestFulfilled` → lesson_sources | | Jira
+| Bitbucket merge check | triggers `on-code-pushed`, `on-merge`, `on-reviewer-status-changed` (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Triggers") | `runChecks` | | Jira
 
 Heavy work (history scan, many files) goes to a **Queue → consumer**, never inside a UI resolver.
 
 ## 9. Scopes (starting point — trim to what's used; VERIFY each: per-API scopes need the actual calls, check with `get-api-required-scopes` once code exists)
 
+Jira app (root `manifest.yml`):
+
 - Jira: `read:jira-work`, `write:jira-work`, `read:jira-user`
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
-- Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck; used by `src/bitbucket/client.js` for PR, diffstat and diff), `read:repository:bitbucket` (used by `src/bitbucket/client.js` for file at commit, the `src` route), `write:pullrequest:bitbucket` (add reviewer)
-- Storage: `storage:app` (used by `src/bridge/fetchRules.js` via `@forge/kvs` to cache the last good bridged rules)
 - Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
 - `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
-- External fetch (option B bridge): `*.hello.atlassian-dev.net` in `permissions.external.fetch.backend`, the Forge web trigger host, so the Bitbucket install can call the Jira install's web trigger. Nothing else is allowed.
-- Bridge config: on both environments run `forge variables set --encrypt PREFLIGHT_BRIDGE_SECRET <secret>` (same value on the Jira and Bitbucket installs), and on the Bitbucket side `forge variables set PREFLIGHT_BRIDGE_URL <web trigger URL>` (get it with `forge webtrigger` on the Jira install). Add `-e production` for production.
+- No external fetch.
+
+Bitbucket app (`bitbucket/manifest.yml`; paths below are under `bitbucket/src/`):
+
+- Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck; used by `bitbucket/client.js` for PR, diffstat and diff), `read:repository:bitbucket` (used by `bitbucket/client.js` for file at commit, the `src` route), `write:pullrequest:bitbucket` (add reviewer, not yet declared)
+- Storage: `storage:app` (used by `bridge/fetchRules.js` via `@forge/kvs` to cache the last good bridged rules)
+- External fetch (option B bridge): `*.hello.atlassian-dev.net` in `permissions.external.fetch.backend`, the Forge web trigger host, so the Bitbucket app can call the Jira app's web trigger. Nothing else is allowed.
+
+Bridge config: Jira app gets `PREFLIGHT_BRIDGE_SECRET`; Bitbucket app gets the same `PREFLIGHT_BRIDGE_SECRET` plus `PREFLIGHT_BRIDGE_URL` (from `forge webtrigger create -f rules-bridge` in the root). All set with `forge variables set --encrypt`; add `-e production` for production. Steps: `docs/SETUP.md` §7.
 
 ## 10. Degradation matrix (judge-proofing)
 
-| Missing on judge site | Behaviour |
-|---|---|
-| Bitbucket not connected | Rules still drafted/approved; library shows "Connect Bitbucket to enforce checks"; `get_rules` via MCP still works |
-| Rovo off | Library + manual rule creation + PR checks still work; agent features show an explanation |
-| External MCP not enabled | Admin page shows exact enable steps; rules still available to Rovo agents in Studio |
-| TWG write unavailable | Rules stored in Forge SQL only; banner in admin page |
-| Slack not connected | No Slack features; nothing breaks |
+| Missing on judge site | Behaviour | | Jira
+|---|---| | Jira
+| Bitbucket not connected | Rules still drafted/approved; library shows "Connect Bitbucket to enforce checks"; `get_rules` via MCP still works | | Jira
+| Rovo off | Library + manual rule creation + PR checks still work; agent features show an explanation | | Jira
+| External MCP not enabled | Admin page shows exact enable steps; rules still available to Rovo agents in Studio | | Jira
+| TWG write unavailable | Rules stored in Forge SQL only; banner in admin page | | Jira
+| Slack not connected | No Slack features; nothing breaks | | Jira
 
 ## 11. Testing
 
