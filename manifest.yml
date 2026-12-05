@@ -49,13 +49,13 @@ modules:
       name: Get rules
       function: getRules
       actionVerb: GET
-      description: Returns the team's Preflight rules. Spike returns one fixed test rule.
+      description: Returns the team's approved Preflight rules whose target globs match the given files.
       inputs:
         files:
           title: Files
           type: string
-          required: false
-          description: Ignored by the spike.
+          required: true
+          description: Comma-separated repo-relative file paths
   function:
     - key: onLifecycle
       handler: index.onLifecycle
