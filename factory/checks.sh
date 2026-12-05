@@ -14,3 +14,4 @@ npm ci --prefer-offline --no-audit --no-fund --silent
 npm run -s lint
 npm test
 forge lint --non-interactive --approve MAJOR_VERSION_RULE
+(cd bitbucket && forge lint --non-interactive)

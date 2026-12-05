@@ -91,6 +91,11 @@ test('ids come from context, not payload', async () => {
   for (const fn of [bb.getPullRequest, bb.getDiffstat, bb.getDiff]) expect(fn).toHaveBeenCalledWith('{ws}', '{repo}', 7);
 });
 
+test('real PR card context: workspace comes from context.workspaceId, wrapped in braces', async () => {
+  await handler.getPrChecks({ payload: {}, context: { workspaceId: 'ws', extension: { repository: { uuid: '{repo}' }, pullRequest: { id: 7 } } } });
+  expect(bb.getPullRequest).toHaveBeenCalledWith('{ws}', '{repo}', 7);
+});
+
 test('ok card posts shown for every rule and hit only for non-PASS', async () => {
   await run();
   const ref = '{repo}/pr/7@abc';
