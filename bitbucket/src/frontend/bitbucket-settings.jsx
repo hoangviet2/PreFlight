@@ -50,7 +50,7 @@ const App = () => {
     <Stack space="space.200">
       <Heading size="medium">Connect to Jira</Heading>
       {connected ? (
-        <SectionMessage appearance="success" title="Connected">
+        <SectionMessage appearance="confirmation" title="Connected">
           <Text>URL: {state.url}</Text>
           <Text>Secret set</Text>
         </SectionMessage>

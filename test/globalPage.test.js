@@ -100,7 +100,7 @@ describe('bridge settings', () => {
     admin(false);
     for (const fn of ['getBridgeSettings', 'regenerateBridgeSecret']) {
       const res = await handler[fn]({ context });
-      expect(res.error).toBeTruthy();
+      expect(res).toMatchObject({ error: expect.any(String), forbidden: true });
       expect(res).not.toHaveProperty('secret');
       expect(res).not.toHaveProperty('url');
     }

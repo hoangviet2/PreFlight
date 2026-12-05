@@ -6,7 +6,13 @@ const secrets = new Map();
 const listRules = vi.fn();
 const getRuleByCode = vi.fn();
 const addRuleEventOnce = vi.fn();
-vi.mock('@forge/api', () => ({ fetch }));
+const requestBitbucket = vi.fn();
+vi.mock('@forge/api', () => ({
+  fetch,
+  default: { asUser: () => ({ requestBitbucket }) },
+  route: (s, ...v) => s.reduce((a, p, i) => a + p + (v[i] ?? ''), ''),
+}));
+const owner = (permission) => requestBitbucket.mockResolvedValue({ ok: true, json: async () => ({ values: [{ permission }] }) });
 vi.mock('@forge/kvs', () => ({
   kvs: {
     get: async (k) => store.get(k),
@@ -240,15 +246,29 @@ test('bridge config prefers storage, falls back to env, and getBridgedRules fetc
 
 test('settings save validates input and get never returns the secret', async () => {
   const { handler } = settings;
+  const context = { extension: { workspace: { uuid: '{ws}' } } };
+  owner('owner');
   expect(await handler.getSettings({})).toEqual({ url: null, secretSet: false });
-  expect((await handler.saveSettings({ payload: { url: 'https://evil.com', secret: 's' } })).error).toBeTruthy();
-  expect((await handler.saveSettings({ payload: { url: 'https://a.hello.atlassian-dev.net/x', secret: '' } })).error).toBeTruthy();
-  expect((await handler.saveSettings({ payload: { url: 'https://a.hello.atlassian-dev.net/x', secret: 'x'.repeat(257) } })).error).toBeTruthy();
+  expect((await handler.saveSettings({ context, payload: { url: 'https://evil.com', secret: 's' } })).error).toBeTruthy();
+  expect((await handler.saveSettings({ context, payload: { url: 'https://a.hello.atlassian-dev.net/x', secret: '' } })).error).toBeTruthy();
+  expect((await handler.saveSettings({ context, payload: { url: 'https://a.hello.atlassian-dev.net/x', secret: 'x'.repeat(257) } })).error).toBeTruthy();
   expect(store.size + secrets.size).toBe(0);
-  const saved = await handler.saveSettings({ payload: { url: 'https://a.hello.atlassian-dev.net/x', secret: 'topsecret' } });
+  const saved = await handler.saveSettings({ context, payload: { url: 'https://a.hello.atlassian-dev.net/x', secret: 'topsecret' } });
   const got = await handler.getSettings({});
   expect(got).toEqual({ url: 'https://a.hello.atlassian-dev.net/x', secretSet: true });
   expect(saved).toEqual(got);
   expect(JSON.stringify(got)).not.toContain('topsecret');
   expect(secrets.get('bridge-secret')).toBe('topsecret');
+});
+
+test('settings save rejects non-admins and writes nothing', async () => {
+  const context = { extension: { workspace: { uuid: '{ws}' } } };
+  owner('member');
+  const payload = { url: 'https://a.hello.atlassian-dev.net/x', secret: 's' };
+  expect((await settings.handler.saveSettings({ context, payload })).error).toMatch(/admins/);
+  expect((await settings.handler.saveSettings({ context: {}, payload })).error).toMatch(/admins/);
+  requestBitbucket.mockResolvedValue({ ok: false });
+  expect((await settings.handler.saveSettings({ context, payload })).error).toMatch(/admins/);
+  expect(store.size + secrets.size).toBe(0);
+  expect(String(requestBitbucket.mock.calls[0][0])).toContain('workspace.uuid="{ws}"');
 });

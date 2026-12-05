@@ -140,14 +140,14 @@ const DraftActions = ({ rule, onChanged }) => {
   );
 };
 
-// Hidden for non-admins: the resolver refuses them, and the section renders nothing.
+// Hidden for non-admins: the resolver answers { forbidden }, and the section renders nothing.
 const BridgeSettings = () => {
   const [state, setState] = useState({ loading: true });
   const load = async (name = 'getBridgeSettings') => {
     setState({ loading: true });
     try {
       const res = await invoke(name);
-      setState(res.error ? { hidden: true } : res);
+      setState(res.forbidden ? { hidden: true } : res.error ? { error: res.error } : res);
     } catch {
       setState({ error: 'Could not load the Bitbucket connection.' });
     }
@@ -167,15 +167,15 @@ const BridgeSettings = () => {
       </SectionMessage>
     );
   else if (!state.url || !state.secret)
-    body = <SectionMessage title="No connection details yet"><Button onClick={() => load()}>Retry</Button></SectionMessage>;
+    body = <SectionMessage title="No connection details yet" />;
   else
     body = (
       <Stack space="space.100">
         <Text>Paste these into Workspace settings &gt; Preflight settings in Bitbucket.</Text>
-        <Label labelFor="bridge-url">Web trigger URL</Label>
-        <Textfield id="bridge-url" value={state.url} isReadOnly />
-        <Label labelFor="bridge-secret">Secret</Label>
-        <Textfield id="bridge-secret" value={state.secret} isReadOnly />
+        <Text weight="bold">Web trigger URL</Text>
+        <Text>{state.url}</Text>
+        <Text weight="bold">Secret</Text>
+        <Text>{state.secret}</Text>
         <Text>Regenerating disconnects Bitbucket until you paste the new secret there.</Text>
         <Button appearance="warning" onClick={() => load('regenerateBridgeSecret')}>Regenerate secret</Button>
       </Stack>

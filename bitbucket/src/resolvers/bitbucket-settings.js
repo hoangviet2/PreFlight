@@ -1,4 +1,5 @@
 import Resolver from '@forge/resolver';
+import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 
 // Only the Jira web trigger host the egress allowlist permits: https, no credentials, no custom port.
@@ -12,13 +13,24 @@ export function validateBridgeUrl(value) {
   return u.protocol === 'https:' && u.hostname.endsWith('.hello.atlassian-dev.net') && !u.username && !u.password && !u.port;
 }
 
-// Never returns the secret, only whether one is saved. The page is in workspace settings, which only admins can open.
+// Never returns the secret, only whether one is saved.
 async function getSettings() {
   const [url, secret] = await Promise.all([kvs.get('bridge-url'), kvs.getSecret('bridge-secret')]);
   return { url: url ?? null, secretSet: Boolean(secret) };
 }
 
-async function saveSettings({ url, secret } = {}) {
+// Workspace admins (owner permission) only, checked as the user. Fails closed.
+async function isWorkspaceAdmin(workspace) {
+  if (!workspace) return false;
+  const res = await api.asUser().requestBitbucket(route`/2.0/user/permissions/workspaces?q=workspace.uuid="${workspace}"`);
+  if (!res.ok) return false;
+  return (await res.json()).values?.[0]?.permission === 'owner';
+}
+
+async function saveSettings({ url, secret } = {}, context) {
+  if (!(await isWorkspaceAdmin(context?.extension?.workspace?.uuid))) {
+    return { error: 'Only workspace admins can change Preflight settings.' };
+  }
   if (typeof url !== 'string' || !validateBridgeUrl(url.trim())) {
     return { error: 'Paste the web trigger URL from the Preflight page in Jira (https://….hello.atlassian-dev.net/…).' };
   }
@@ -41,6 +53,6 @@ const safe = (fn) => async (req) => {
 
 const resolver = new Resolver();
 resolver.define('getSettings', safe(getSettings));
-resolver.define('saveSettings', safe(({ payload }) => saveSettings(payload)));
+resolver.define('saveSettings', safe(({ payload, context }) => saveSettings(payload, context)));
 
 export const handler = resolver.getDefinitions();

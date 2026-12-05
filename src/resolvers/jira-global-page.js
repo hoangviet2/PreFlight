@@ -98,7 +98,7 @@ async function isJiraAdmin() {
 }
 
 const adminOnly = (fn) =>
-  safe(async (req) => ((await isJiraAdmin()) ? fn(req) : { error: 'Only Jira admins can manage the Bitbucket connection.' }));
+  safe(async (req) => ((await isJiraAdmin()) ? fn(req) : { error: 'Only Jira admins can manage the Bitbucket connection.', forbidden: true }));
 
 async function bridgeSettings(regenerate) {
   let secret = regenerate ? null : await kvs.getSecret('bridge-secret');
