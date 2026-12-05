@@ -6,6 +6,13 @@ modules:
         function: resolver
       render: native
       title: Preflight
+  bitbucket:workspaceSettingsMenuPage:
+    - key: bitbucket-settings
+      resource: settings-ui
+      resolver:
+        function: settings-resolver
+      render: native
+      title: Preflight settings
   bitbucket:mergeCheck:
     - key: preflight-merge-check
       name: Preflight rules
@@ -17,12 +24,15 @@ modules:
   function:
     - key: resolver
       handler: bitbucket-pr-card.handler
+    - key: settings-resolver
+      handler: bitbucket-settings.handler
     - key: merge-check
       handler: merge-check.run
 permissions:
   scopes:
     - read:pullrequest:bitbucket
     - read:repository:bitbucket
+    - read:workspace:bitbucket
     - storage:app
   external:
     fetch:
@@ -31,6 +41,8 @@ permissions:
 resources:
   - key: pr-card-ui
     path: src/frontend/bitbucket-pr-card.jsx
+  - key: settings-ui
+    path: src/frontend/bitbucket-settings.jsx
 app:
   runtime:
     name: nodejs24.x

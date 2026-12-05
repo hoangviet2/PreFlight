@@ -48,11 +48,11 @@ Options, in order of preference:
 | Option | How | Pros | Cons |
 |---|---|---|---|
 | A. Shared store works | If cross-product install shares storage | Simplest | Unlikely; VERIFY: live-site spike, RISK_CHECKS step 3 |
-| B. Web trigger bridge **(chosen)** | Jira install exposes a `webtrigger` returning approved rules (JSON, signed with a shared secret). Bitbucket repo settings page stores URL + secret. Bitbucket functions fetch rules (egress to the web trigger domain) and cache them. Near-miss events posted back the same way. | Works with standard Forge features | Admin setup step; egress permission; secret management |
+| B. Web trigger bridge **(chosen)** | Jira install exposes a `webtrigger` returning approved rules (JSON, signed with a shared secret). Bitbucket workspace settings page stores URL + secret. Bitbucket functions fetch rules (egress to the web trigger domain) and cache them. Near-miss events posted back the same way. | Works with standard Forge features | Admin setup step; egress permission; secret management |
 | C. Rules in repo | Approved rules are exported as `.preflight/rules.yml`, committed to the repo (by a human or via a generated PR). Bitbucket side reads the file at the PR's commit. | Transparent, versioned, works offline | Needs a sync step; less "magic" |
 | D. TWG as bridge | Bitbucket side queries published rules via the Teamwork Graph | Elegant, fits theme | Depends on TWG write + query (Preview) |
 
-**Decision: B.** `src/bridge/webtrigger.js` (Jira app) returns approved rules; `bridge/fetchRules.js` in the Bitbucket app (`bitbucket/src/`) fetches, verifies and caches them. Requests and responses are HMAC-SHA256 signed over `timestamp.body` with a 5-minute replay window. URL and secret come from Forge variables, not a settings page. C stays the manual fallback.
+**Decision: B.** `src/bridge/webtrigger.js` (Jira app) returns approved rules; `bridge/fetchRules.js` in the Bitbucket app (`bitbucket/src/`) fetches, verifies and caches them. Requests and responses are HMAC-SHA256 signed over `timestamp.body` with a 5-minute replay window. Each install is connected through settings pages: a Jira admin copies the web trigger URL and a generated secret from the Bitbucket connection section of the Preflight rules page; a Bitbucket workspace admin pastes them into Workspace settings > Preflight settings. Both ends read per-install storage first and fall back to the Forge variables (dev setup). C stays the manual fallback.
 
 Events: the same `rules-bridge` trigger accepts a signed `POST` with `{ events: [{ ruleCode, type, ref }] }` (`postRuleEvents` on the Bitbucket side). Any violation rejects the whole request with 400: 1-50 events, `type` in `shown|hit|pass_after_hit|acknowledged`, `ruleCode` 1-64 chars, `ref` 1-200 chars; unknown keys are ignored. `actor_type` is always set server-side to `system`. Unknown rule codes are skipped; a row with the same `(rule_id, type, ref)` is not inserted again (`addRuleEventOnce`). Returns signed `{ inserted }`.
 
@@ -200,6 +200,7 @@ Heavy work (history scan, many files) goes to a **Queue → consumer**, never in
 Jira app (root `manifest.yml`):
 
 - Jira: `read:jira-work`, `write:jira-work`, `read:jira-user`
+- Declared now: `read:jira-work` (the bridge settings resolver calls `GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the user, so only Jira admins see the URL and secret; `forge lint` names this scope), `storage:app` (`@forge/kvs` `setSecret` stores the per-install bridge secret)
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
 - Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
 - `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
@@ -208,10 +209,11 @@ Jira app (root `manifest.yml`):
 Bitbucket app (`bitbucket/manifest.yml`; paths below are under `bitbucket/src/`):
 
 - Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck; used by `bitbucket/client.js` for PR, diffstat and diff), `read:repository:bitbucket` (used by `bitbucket/client.js` for file at commit, the `src` route), `write:pullrequest:bitbucket` (add reviewer, not yet declared)
-- Storage: `storage:app` (used by `bridge/fetchRules.js` via `@forge/kvs` to cache the last good bridged rules)
+- Workspace: `read:workspace:bitbucket` (settings `saveSettings` calls `GET /2.0/user/workspaces/{workspace}/permission` as the user to require workspace owner; VERIFY with `forge lint` once the app is registered)
+- Storage: `storage:app` (used by `bridge/fetchRules.js` via `@forge/kvs` to cache the last good bridged rules, and by the settings page to store the bridge URL and, with `setSecret`, the secret)
 - External fetch (option B bridge): `*.hello.atlassian-dev.net` in `permissions.external.fetch.backend`, the Forge web trigger host, so the Bitbucket app can call the Jira app's web trigger. Nothing else is allowed.
 
-Bridge config: Jira app gets `PREFLIGHT_BRIDGE_SECRET`; Bitbucket app gets the same `PREFLIGHT_BRIDGE_SECRET` plus `PREFLIGHT_BRIDGE_URL` (from `forge webtrigger create -f rules-bridge` in the root). All set with `forge variables set --encrypt`; add `-e production` for production. Steps: `docs/SETUP.md` §7.
+Bridge config: the main path is per install. Jira: `getBridgeSettings` / `regenerateBridgeSecret` (admin only) return `webTrigger.getUrl('rules-bridge')` and a `randomBytes(32)` hex secret kept with `kvs.setSecret`. Bitbucket: the `bitbucket:workspaceSettingsMenuPage` (workspace admins only) saves the URL with `kvs.set` (only `https://*.hello.atlassian-dev.net`, no credentials or port) and the secret with `kvs.setSecret`, and never returns the secret. `getBridgeConfig` uses storage when both values are stored, otherwise both env values. Dev fallback: Jira app gets `PREFLIGHT_BRIDGE_SECRET`; Bitbucket app gets the same `PREFLIGHT_BRIDGE_SECRET` plus `PREFLIGHT_BRIDGE_URL` (from `forge webtrigger create -f rules-bridge` in the root). All set with `forge variables set --encrypt`; add `-e production` for production. Steps: `docs/SETUP.md` §7.
 
 ## 10. Degradation matrix (judge-proofing)
 

@@ -1,4 +1,6 @@
 import Resolver from '@forge/resolver';
+import api, { route, webTrigger } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { randomBytes } from 'node:crypto';
 import { createRule, getRuleById, listRules, updateRule } from '../db/rules.js';
 import { validateRule } from '../checks/validateRule.js';
@@ -87,5 +89,27 @@ resolver.define(
     return { rule: await updateRule(found.rule.id, { status: 'rejected' }) };
   }),
 );
+
+// Bitbucket connection: Jira admins only, checked as the user before anything else.
+async function isJiraAdmin() {
+  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
+  if (!res.ok) return false;
+  return (await res.json()).permissions?.ADMINISTER?.havePermission === true;
+}
+
+const adminOnly = (fn) =>
+  safe(async (req) => ((await isJiraAdmin()) ? fn(req) : { error: 'Only Jira admins can manage the Bitbucket connection.', forbidden: true }));
+
+async function bridgeSettings(regenerate) {
+  let secret = regenerate ? null : await kvs.getSecret('bridge-secret');
+  if (!secret) {
+    secret = randomBytes(32).toString('hex');
+    await kvs.setSecret('bridge-secret', secret);
+  }
+  return { url: await webTrigger.getUrl('rules-bridge'), secret };
+}
+
+resolver.define('getBridgeSettings', adminOnly(() => bridgeSettings(false)));
+resolver.define('regenerateBridgeSecret', adminOnly(() => bridgeSettings(true)));
 
 export const handler = resolver.getDefinitions();

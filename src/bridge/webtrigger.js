@@ -1,3 +1,4 @@
+import { kvs } from '@forge/kvs';
 import { addRuleEventOnce, getRuleByCode, listRules } from '../db/rules.js';
 import { sign, verify } from './sign.js';
 
@@ -42,7 +43,8 @@ async function insertEvents(events) {
 
 // Jira side: returns approved rules (GET) or stores rule events (POST) to a request signed with the shared secret.
 export async function rulesWebtrigger(req) {
-  const secret = process.env.PREFLIGHT_BRIDGE_SECRET;
+  // The secret from the Jira settings page wins; the Forge variable is the dev fallback.
+  const secret = (await kvs.getSecret('bridge-secret')) || process.env.PREFLIGHT_BRIDGE_SECRET;
   const ok = verify(secret, header(req, 'x-preflight-timestamp'), req.body ?? '', header(req, 'x-preflight-signature'));
   if (!ok) return text(401, 'Unauthorized');
   let body;
