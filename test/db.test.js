@@ -139,3 +139,18 @@ test('runMigrations enqueues all five tables with stable names, twice without er
   await expect(runMigrations()).resolves.toBeDefined();
   expect(enqueued.map((e) => e.name)).toEqual(first);
 });
+
+test('deleteDemoRules deletes child rows then rules, scoped to is_demo', async () => {
+  calls.length = 0;
+  await rules.deleteDemoRules();
+  expect(calls.map((c) => c.statement.split(' WHERE')[0])).toEqual([
+    'DELETE FROM rule_targets',
+    'DELETE FROM rule_sources',
+    'DELETE FROM rule_events',
+    'DELETE FROM rules',
+  ]);
+  for (const c of calls) {
+    expect(c.statement).toMatch(/is_demo = \?/);
+    expect(c.params).toEqual([true]);
+  }
+});

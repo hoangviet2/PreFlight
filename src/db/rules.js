@@ -148,6 +148,12 @@ export async function listRuleEvents(ruleId) {
   }));
 }
 
+// Removes seeded rules and their child rows. Scoped to is_demo so real rules are never touched.
+export async function deleteDemoRules() {
+  for (const table of ['rule_targets', 'rule_sources', 'rule_events']) {
+    await query(`DELETE FROM ${table} WHERE rule_id IN (SELECT id FROM rules WHERE is_demo = ?)`, true);
+  }
+  await query('DELETE FROM rules WHERE is_demo = ?', true);
 export async function listSourceRefs() {
   const rows = await query('SELECT DISTINCT source_ref FROM rule_sources');
   return rows.map((r) => r.source_ref);

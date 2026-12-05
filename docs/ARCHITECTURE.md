@@ -118,6 +118,8 @@ Code: DDL in `src/db/schema.js`, `runMigrations` in `src/db/migrations.js`, rule
 
 Global page "Preflight rules" (`jira:globalPage`, resolver `src/resolvers/jira-global-page.js`): `listRules`, `createRule`, `updateCheck`, `approveRule`, `rejectRule`. All go through `src/db/` (parameterized SQL) and `validateRule`; approver is `context.accountId`, never the payload; only drafts can be changed. Forge SQL is app-scoped, so no extra scope is needed. UI uses the shared `src/shared/RuleCard.jsx`.
 
+Admin page "Preflight demo data" (`jira:adminPage`, resolver `src/resolvers/jira-admin-page.js`): `listProjects`, `loadDemoData`, `removeDemoData`, all Jira-admin only (`adminOnly`/`safe` in `src/resolvers/shared.js`). Load creates the `docs/DEMO_DATA.md` §1 issues (label `preflight-demo`) as the user and the §3 rules as `is_demo` drafts, skipping what exists; Remove deletes label-matched issues and `deleteDemoRules()`. Content lives in `src/seed/demoData.js`.
+
 Forge SQL limits to remember: 1 GiB per install (production), 150 DML req/s, SELECT timeout 5 s.
 
 ## 5. Check engine (`src/checks/`) — pure, unit-tested
@@ -202,7 +204,7 @@ Heavy work (history scan, many files) goes to a **Queue → consumer**, never in
 Jira app (root `manifest.yml`):
 
 - Jira: `read:jira-work`, `write:jira-work`, `read:jira-user`
-- Declared now: `read:jira-work` (the bridge settings resolver calls `GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the user, so only Jira admins see the URL and secret; `forge lint` names this scope), `storage:app` (`@forge/kvs` `setSecret` stores the per-install bridge secret)
+- Declared now: `read:jira-work` (the bridge settings resolver calls `GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the user, so only Jira admins see the URL and secret; `forge lint` names this scope; the demo-data admin page also uses it for project search and JQL search), `write:jira-work` (demo-data admin page creates and deletes the `preflight-demo` issues as the user via `POST`/`DELETE /rest/api/3/issue`), `storage:app` (`@forge/kvs` `setSecret` stores the per-install bridge secret)
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
 - Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
 - `read:jira-work` also covers the agent's lesson actions (`list-lesson-sources` JQL search and `read-lesson-source` issue read, both `asUser`).
