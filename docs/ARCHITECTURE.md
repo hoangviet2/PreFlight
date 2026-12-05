@@ -155,6 +155,8 @@ PR card: `resolvers/bitbucket-pr-card.js` in the Bitbucket app (`getPrChecks`) r
 
 Merge check returns `{ success: boolean, message?: string }`; `success: false` blocks the merge, and a thrown exception counts as a failure (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Response payload").
 
+Merge check: `merge-check.js` in the Bitbucket app ("Preflight rules", triggers `on-merge` and `on-reviewer-status-changed`) reads workspace/repo/PR ids from the event only and reuses the card's `evaluatePr`. It blocks when a `block` rule has outcome `FAIL`, unless the rule's `ownerAccount` approved the PR (`getPullRequest` returns `approvers`). The message lists `<code> <title>: <first reason>`, capped at 1000 chars. It posts one `hit` per blocking rule (failures swallowed). Any degraded path (bridge error, PR too large, Bitbucket failure, exception, 4.5 s timeout) passes with a "couldn't check" message, so a broken bridge never freezes merges.
+
 ## 6. Actions (Rovo agent + MCP tools)
 
 `rovo:mcp` exposes existing `action` modules as tools; the agent uses the same actions.
@@ -189,7 +191,7 @@ Agent prompt essentials (in `src/agent/prompt.txt`):
 | Jira | `avi:jira:updated:issue` (https://developer.atlassian.com/platform/forge/events-reference/jira/) (status → Reopened, or incident resolved) | `onIssueUpdated` → lesson_sources |
 | Confluence | `avi:confluence:created:page` (https://developer.atlassian.com/platform/forge/events-reference/confluence/) (label `postmortem`) | `onPageCreated` → lesson_sources |
 | Bitbucket | `avi:bitbucket:fulfilled:pullrequest` (PR merged; filter title starting "Revert"; needs `read:pullrequest:bitbucket`, https://developer.atlassian.com/platform/forge/events-reference/bitbucket/) | `onPullRequestFulfilled` → lesson_sources |
-| Bitbucket merge check | triggers `on-code-pushed`, `on-merge`, `on-reviewer-status-changed` (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Triggers") | `runChecks` |
+| Bitbucket merge check | triggers `on-merge`, `on-reviewer-status-changed` (`on-code-pushed` also exists, unused) (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Triggers") | `merge-check.run` |
 
 Heavy work (history scan, many files) goes to a **Queue → consumer**, never inside a UI resolver.
 
