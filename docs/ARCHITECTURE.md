@@ -46,11 +46,11 @@ Options, in order of preference:
 | Option | How | Pros | Cons |
 |---|---|---|---|
 | A. Shared store works | If cross-product install shares storage | Simplest | Unlikely; VERIFY: live-site spike, RISK_CHECKS step 3 |
-| B. Web trigger bridge | Jira install exposes a `webtrigger` returning approved rules (JSON, signed with a shared secret). Bitbucket repo settings page stores URL + secret. Bitbucket functions fetch rules (egress to the web trigger domain) and cache them. Near-miss events posted back the same way. | Works with standard Forge features | Admin setup step; egress permission; secret management |
+| B. Web trigger bridge **(chosen)** | Jira install exposes a `webtrigger` returning approved rules (JSON, signed with a shared secret). Bitbucket repo settings page stores URL + secret. Bitbucket functions fetch rules (egress to the web trigger domain) and cache them. Near-miss events posted back the same way. | Works with standard Forge features | Admin setup step; egress permission; secret management |
 | C. Rules in repo | Approved rules are exported as `.preflight/rules.yml`, committed to the repo (by a human or via a generated PR). Bitbucket side reads the file at the PR's commit. | Transparent, versioned, works offline | Needs a sync step; less "magic" |
 | D. TWG as bridge | Bitbucket side queries published rules via the Teamwork Graph | Elegant, fits theme | Depends on TWG write + query (Preview) |
 
-Default plan: **B**, with **C** as manual fallback. Record the decision here after the spike.
+**Decision: B.** `src/bridge/webtrigger.js` (Jira side) returns approved rules; `src/bridge/fetchRules.js` (Bitbucket side) fetches, verifies and caches them. Requests and responses are HMAC-SHA256 signed over `timestamp.body` with a 5-minute replay window. URL and secret come from Forge variables, not a settings page. C stays the manual fallback.
 
 ## 4. Data model (Forge SQL, MySQL dialect)
 
@@ -190,10 +190,11 @@ Heavy work (history scan, many files) goes to a **Queue → consumer**, never in
 - Jira: `read:jira-work`, `write:jira-work`, `read:jira-user`
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
 - Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck; used by `src/bitbucket/client.js` for PR, diffstat and diff), `read:repository:bitbucket` (used by `src/bitbucket/client.js` for file at commit, the `src` route), `write:pullrequest:bitbucket` (add reviewer)
-- Storage: `storage:app`
+- Storage: `storage:app` (used by `src/bridge/fetchRules.js` via `@forge/kvs` to cache the last good bridged rules)
 - Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
 - `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
-- External fetch (only if option B bridge): web trigger domain in `permissions.external.fetch.backend`
+- External fetch (option B bridge): `*.hello.atlassian-dev.net` in `permissions.external.fetch.backend`, the Forge web trigger host, so the Bitbucket install can call the Jira install's web trigger. Nothing else is allowed.
+- Bridge config: on both environments run `forge variables set --encrypt PREFLIGHT_BRIDGE_SECRET <secret>` (same value on the Jira and Bitbucket installs), and on the Bitbucket side `forge variables set PREFLIGHT_BRIDGE_URL <web trigger URL>` (get it with `forge webtrigger` on the Jira install). Add `-e production` for production.
 
 ## 10. Degradation matrix (judge-proofing)
 
