@@ -277,6 +277,9 @@ const App = () => {
         </ButtonGroup>
         <Button appearance="primary" onClick={() => setCreating(true)}>New rule</Button>
       </Inline>
+      <SectionMessage appearance="information" title="Draft rules from lessons with Rovo">
+        <Text>The Preflight Rovo agent drafts rules from Jira incidents and reopened bugs. It needs Rovo enabled on this site.</Text>
+      </SectionMessage>
       {body}
       <BridgeSettings />
     </Stack>
