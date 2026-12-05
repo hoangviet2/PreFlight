@@ -16,7 +16,8 @@ modules:
   bitbucket:mergeCheck:
     - key: preflight-merge-check
       name: Preflight rules
-      description: Blocks merge when a Preflight block rule fails, until the rule owner approves.
+      description: Blocks merge when a Preflight block rule fails, until the rule
+        owner approves.
       function: merge-check
       triggers:
         - on-merge
@@ -48,5 +49,4 @@ app:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
-  # Placeholder: `forge register` in bitbucket/ replaces it (see docs/SETUP.md §7).
-  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  id: ari:cloud:ecosystem::app/4268fe4e-ab67-421a-816d-2e4cf1e31320

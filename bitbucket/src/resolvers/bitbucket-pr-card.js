@@ -1,4 +1,6 @@
-import Resolver from '@forge/resolver';
+import ResolverModule from '@forge/resolver';
+// "type": "module" makes Forge's bundler hand back the CJS exports object, not the class; vitest hands back the class.
+const Resolver = ResolverModule.default ?? ResolverModule;
 import { getBridgedRules, postRuleEvents } from '../bridge/fetchRules.js';
 import { getDiff, getDiffstat, getFileAtCommit, getPullRequest } from '../bitbucket/client.js';
 import { parseDiff } from '../bitbucket/parseDiff.js';

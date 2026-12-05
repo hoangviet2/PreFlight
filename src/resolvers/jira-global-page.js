@@ -1,4 +1,6 @@
-import Resolver from '@forge/resolver';
+import ResolverModule from '@forge/resolver';
+// "type": "module" makes Forge's bundler hand back the CJS exports object, not the class; vitest hands back the class.
+const Resolver = ResolverModule.default ?? ResolverModule;
 import api, { route, webTrigger } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { randomBytes } from 'node:crypto';
