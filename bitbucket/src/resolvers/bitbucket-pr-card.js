@@ -9,6 +9,8 @@ import { evaluateRules } from '../../../src/checks/engine.js';
 const RANK = { PASS: 0, WARN: 1, FAIL: 2, ERROR: 3 };
 const TOO_LARGE = 'This PR is too large for Preflight to check (over 50 files or very large files)';
 const ERROR = 'Preflight could not check this PR right now. Try again in a moment.';
+// Bitbucket REST takes UUIDs in braces; Forge may hand them over bare.
+const wrapUuid = (id) => (id && !String(id).startsWith('{') ? `{${id}}` : id);
 
 // Shared by the PR card and the merge check: one worst outcome per matching rule.
 export async function evaluatePr(workspace, repo, prId) {
@@ -21,14 +23,16 @@ export async function evaluatePr(workspace, repo, prId) {
     getDiffstat(workspace, repo, prId),
     getDiff(workspace, repo, prId),
   ]);
-  if (!pr.ok || !stat.ok || !diff.ok) return { status: 'error', message: ERROR };
+  if (!pr.ok || !stat.ok || !diff.ok) {
+    console.error('Bitbucket read failed', { pr: pr.message, stat: stat.message, diff: diff.message });
+    return { status: 'error', message: ERROR };
+  }
   if (stat.partial) return { status: 'too_large', message: TOO_LARGE };
 
   const added = new Map(parseDiff(diff.text).map((f) => [f.path, f.addedLines]));
   const changedFiles = stat.files
     .filter((f) => f.status !== 'removed')
-    .map((f) => ({ path: f.path, addedLines: added.get(f.path) ?? [] }));
-  let skipped = false;
+    .map((f) => ({ path: f.path, addedLines: added.get(f.path) ?? [] }));  let skipped = false;
   const fetchFile = async (path) => {
     const r = await getFileAtCommit(workspace, repo, pr.sourceCommit, path);
     if (!r.ok) throw new Error(r.message);
@@ -52,11 +56,15 @@ export async function evaluatePr(workspace, repo, prId) {
 
 export async function getPrChecks(context) {
   // Ids come only from the Forge context, never the payload.
+  // The PR card's extension context has repository and pullRequest but no workspace; that is context.workspaceId.
   const ext = context?.extension ?? {};
-  const workspace = ext.workspace?.uuid;
+  const workspace = ext.workspace?.uuid ?? wrapUuid(context?.workspaceId);
   const repo = ext.repository?.uuid;
   const prId = ext.pullRequest?.id;
-  if (!workspace || !repo || !prId) return { status: 'error', message: ERROR };
+  if (!workspace || !repo || !prId) {
+    console.error('PR card context missing ids', { workspace: !!workspace, repo: !!repo, prId: !!prId });
+    return { status: 'error', message: ERROR };
+  }
 
   const evaluated = await evaluatePr(workspace, repo, prId);
   if (evaluated.status !== 'ok') return evaluated;
@@ -80,7 +88,8 @@ const resolver = new Resolver();
 resolver.define('getPrChecks', async ({ context }) => {
   try {
     return await getPrChecks(context);
-  } catch {
+  } catch (e) {
+    console.error(e);
     return { status: 'error', message: ERROR };
   }
 });

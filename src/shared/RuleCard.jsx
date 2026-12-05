@@ -16,7 +16,8 @@ export function formatRule(rule) {
     why: r.why || EMPTY,
     status: r.status || EMPTY,
     trust: typeof r.trust === 'number' && !Number.isNaN(r.trust) ? `${Math.round(r.trust * 100)}%` : EMPTY,
-    targets: list((r.targets ?? []).map((t) => t?.pathGlob).filter(Boolean)),
+    // Bridged rules carry no targets rows; their globs are check.files.
+    targets: list(r.targets?.length ? r.targets.map((t) => t?.pathGlob).filter(Boolean) : c.files),
     sources: (r.sources ?? []).filter(Boolean).map((s) => ({ label: [s.sourceType, s.sourceRef].filter(Boolean).join(': ') || EMPTY, url: s.url })),
     check: `${c.action || EMPTY} · must contain: ${list(c.must_contain)} · must not contain: ${list(c.must_not_contain)}`,
     owner: r.ownerAccount || null,
