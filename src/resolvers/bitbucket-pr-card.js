@@ -1,5 +1,5 @@
 import Resolver from '@forge/resolver';
-import { getBridgedRules } from '../bridge/fetchRules.js';
+import { getBridgedRules, postRuleEvents } from '../bridge/fetchRules.js';
 import { getDiff, getDiffstat, getFileAtCommit, getPullRequest } from '../bitbucket/client.js';
 import { parseDiff } from '../bitbucket/parseDiff.js';
 import { evaluateRules } from '../checks/engine.js';
@@ -52,6 +52,14 @@ export async function getPrChecks(context) {
     .filter(Boolean)
     .sort((a, b) => RANK[b.outcome] - RANK[a.outcome]);
   if (!rules.length) return { status: 'empty', message: warning };
+
+  const ref = `${repo}/pr/${prId}@${pr.sourceCommit}`;
+  const events = rules.flatMap(({ rule, outcome }) => [
+    { ruleCode: rule.code, type: 'shown', ref },
+    ...(outcome === 'PASS' ? [] : [{ ruleCode: rule.code, type: 'hit', ref }]),
+  ]);
+  // Logging must never change the card.
+  await postRuleEvents(events).catch(() => {});
 
   const failing = rules.filter((r) => r.outcome !== 'PASS').length;
   const summary = failing ? `${failing} of ${rules.length} rules failing` : `All ${rules.length} rules pass`;

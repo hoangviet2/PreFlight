@@ -108,6 +108,24 @@ describe('rules', () => {
     expect(events[0]).toMatchObject({ id: 'e1', ruleId: 'r1', actorType: 'system' });
     expect(calls[1].params).toEqual(['r1']);
   });
+
+  test('addRuleEventOnce skips the INSERT for a duplicate (rule_id, type, ref)', async () => {
+    const e = { ruleId: 'r1', type: 'hit', actorType: 'system', ref: '{repo}/pr/7@abc' };
+    rowsQueue = [[{ id: 'e1' }]];
+    expect(await rules.addRuleEventOnce(e)).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].params).toEqual(['r1', 'hit', '{repo}/pr/7@abc']);
+    calls.length = 0;
+    expect(await rules.addRuleEventOnce(e)).toBe(true);
+    expect(calls[1].statement).toMatch(/^INSERT INTO rule_events/);
+  });
+
+  test('getRuleByCode binds the code as a parameter', async () => {
+    rowsQueue = [[ruleRow]];
+    const code = "X-1' OR '1'='1";
+    expect((await rules.getRuleByCode(code)).id).toBe('r1');
+    expect(calls[0]).toEqual({ statement: 'SELECT * FROM rules WHERE code = ?', params: [code] });
+  });
 });
 
 test('runMigrations enqueues all five tables with stable names, twice without error', async () => {
