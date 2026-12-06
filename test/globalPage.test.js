@@ -99,6 +99,48 @@ describe('global page resolvers', () => {
     expect(db.updateRule).not.toHaveBeenCalled();
   });
 
+  const rules = { d1: { id: 'd1', status: 'draft' }, d2: { id: 'd2', status: 'draft' }, a1: { id: 'a1', status: 'approved' } };
+  const byId = () => db.getRuleById.mockImplementation(async (id) => rules[id] ?? null);
+
+  test('approveRules approves each draft as the context user', async () => {
+    byId();
+    const res = await handler.approveRules({ payload: { ids: ['d1', 'd2', 'd1'], accountId: 'attacker' }, context });
+    expect(res).toEqual({ succeeded: ['d1', 'd2'], failed: [] });
+    for (const id of ['d1', 'd2'])
+      expect(db.updateRule).toHaveBeenCalledWith(id, {
+        status: 'approved',
+        approvedBy: 'ctx-user',
+        approvedAt: expect.stringMatching(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/),
+      });
+    expect(db.updateRule).toHaveBeenCalledTimes(2);
+  });
+
+  test('batch failures do not stop the rest', async () => {
+    for (const [name, status] of [['approveRules', 'approved'], ['rejectRules', 'rejected']]) {
+      vi.clearAllMocks();
+      byId();
+      db.updateRule.mockRejectedValueOnce(new Error('boom'));
+      const res = await handler[name]({ payload: { ids: ['d2', 'd1', 'a1', 'nope'] }, context });
+      expect(res.succeeded).toEqual(['d1']);
+      expect(res.failed).toEqual([
+        { id: 'd2', error: expect.any(String) },
+        { id: 'a1', error: expect.stringMatching(/draft/) },
+        { id: 'nope', error: expect.stringMatching(/not found/) },
+      ]);
+      expect(db.updateRule).toHaveBeenCalledTimes(2);
+      expect(db.updateRule).toHaveBeenLastCalledWith('d1', expect.objectContaining({ status }));
+    }
+  });
+
+  test('batch rejects bad payloads without updating', async () => {
+    byId();
+    for (const ids of ['d1', [], Array.from({ length: 51 }, (_, i) => `r${i}`), ['d1', 3], ['d1', '']]) {
+      for (const name of ['approveRules', 'rejectRules'])
+        expect((await handler[name]({ payload: { ids }, context })).error).toBeTruthy();
+    }
+    expect(db.updateRule).not.toHaveBeenCalled();
+  });
+
   test('invalid check edit returns field errors', async () => {
     db.getRuleById.mockResolvedValue({ id: 'r1', status: 'draft', title: 'T', why: 'W' });
     const res = await handler.updateCheck({ payload: { id: 'r1', paths: ['a{'], action: 'warn' }, context });
