@@ -6,18 +6,10 @@ import { kvs } from '@forge/kvs';
 import { randomBytes } from 'node:crypto';
 import { createRule, getRuleById, listRules, updateRule } from '../db/rules.js';
 import { validateRule } from '../checks/validateRule.js';
-import { adminOnly, isJiraAdmin, safe, toCheck } from './shared.js';
+import { adminOnly, approveOne, approveRule, isJiraAdmin, rejectOne, rejectRule, safe, toCheck, updateCheck } from './shared.js';
 
 const resolver = new Resolver();
 const STATUSES = ['draft', 'approved', 'rejected', 'stale'];
-
-async function draftOrError(id) {
-  if (typeof id !== 'string' || !id) return { error: 'Missing rule id.' };
-  const rule = await getRuleById(id);
-  if (!rule) return { error: 'Rule not found.' };
-  if (rule.status !== 'draft') return { error: 'Only draft rules can be changed.' };
-  return { rule };
-}
 
 resolver.define(
   'listRules',
@@ -50,35 +42,6 @@ resolver.define(
   }),
 );
 
-resolver.define(
-  'updateCheck',
-  safe(async ({ payload }) => {
-    const found = await draftOrError(payload?.id);
-    if (found.error) return found;
-    const { rule } = found;
-    const v = validateRule({ ...payload, title: rule.title, why: rule.why });
-    if (!v.ok) return { errors: v.errors };
-    // ponytail: targets stay as created; only check_json is editable (spec: edit check only).
-    return { rule: await updateRule(rule.id, { check: toCheck(v.rule) }) };
-  }),
-);
-
-async function approveOne(id, accountId) {
-  const found = await draftOrError(id);
-  if (found.error) return found;
-  const approvedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
-  return { rule: await updateRule(found.rule.id, { status: 'approved', approvedBy: accountId, approvedAt }) };
-}
-
-async function rejectOne(id) {
-  const found = await draftOrError(id);
-  if (found.error) return found;
-  return { rule: await updateRule(found.rule.id, { status: 'rejected' }) };
-}
-
-resolver.define('approveRule', safe(({ payload, context }) => approveOne(payload?.id, context.accountId)));
-resolver.define('rejectRule', safe(({ payload }) => rejectOne(payload?.id)));
-
 // Up to 50 drafts, one at a time; a failed rule never stops the rest.
 const batch = (one) =>
   safe(async ({ payload, context }) => {
@@ -103,6 +66,9 @@ const batch = (one) =>
 
 resolver.define('approveRules', batch(approveOne));
 resolver.define('rejectRules', batch(rejectOne));
+resolver.define('updateCheck', updateCheck);
+resolver.define('approveRule', approveRule);
+resolver.define('rejectRule', rejectRule);
 
 // Any status: the merge check reads the owner of approved rules. Only the current owner or a Jira admin.
 resolver.define(

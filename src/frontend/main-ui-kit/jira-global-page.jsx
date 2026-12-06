@@ -3,22 +3,20 @@ import ForgeReconciler, {
   Button,
   ButtonGroup,
   Checkbox,
-  ErrorMessage,
   Heading,
   Inline,
   Label,
   SectionMessage,
-  Select,
   Spinner,
   Stack,
   Text,
-  TextArea,
   Textfield,
   UserPicker,
   useProductContext,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { RuleCard } from '../../shared/RuleCard';
+import { Area, CheckFields, DraftActions, FieldErrors, checkPayload, errorsByField } from '../../shared/DraftActions';
 
 const FILTERS = [
   { label: 'All', value: undefined },
@@ -26,49 +24,6 @@ const FILTERS = [
   { label: 'Approved', value: 'approved' },
   { label: 'Rejected', value: 'rejected' },
 ];
-const ACTIONS = [
-  { label: 'Warn', value: 'warn' },
-  { label: 'Block', value: 'block' },
-];
-
-const lines = (s) => (s ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
-const checkPayload = (f) => ({
-  paths: lines(f.paths),
-  mustContain: lines(f.mustContain),
-  mustNotContain: lines(f.mustNotContain),
-  action: f.action,
-});
-// "paths[1]" -> "paths", so each error lands next to its field.
-const errorsByField = (errors = []) =>
-  errors.reduce((acc, e) => ({ ...acc, [e.field.split('[')[0]]: [...(acc[e.field.split('[')[0]] ?? []), e.message] }), {});
-
-const FieldErrors = ({ messages }) => (messages ?? []).map((m) => <ErrorMessage key={m}>{m}</ErrorMessage>);
-
-const Area = ({ name, label, form, setForm, errors, hint }) => (
-  <Stack space="space.050">
-    <Label labelFor={name}>{label}</Label>
-    <TextArea id={name} value={form[name] ?? ''} placeholder={hint} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />
-    <FieldErrors messages={errors[name]} />
-  </Stack>
-);
-
-const CheckFields = (props) => (
-  <>
-    <Area {...props} name="paths" label="Targets (one glob per line)" hint="src/payments/**" />
-    <Area {...props} name="mustContain" label="Must contain (one regex per line)" />
-    <Area {...props} name="mustNotContain" label="Must not contain (one regex per line)" />
-    <Stack space="space.050">
-      <Label labelFor="action">Action</Label>
-      <Select
-        inputId="action"
-        options={ACTIONS}
-        value={ACTIONS.find((a) => a.value === props.form.action) ?? null}
-        onChange={(o) => props.setForm({ ...props.form, action: o?.value })}
-      />
-      <FieldErrors messages={props.errors.action} />
-    </Stack>
-  </>
-);
 
 const NewRuleForm = ({ onSaved, onCancel }) => {
   const [form, setForm] = useState({ action: 'warn' });
@@ -101,48 +56,6 @@ const NewRuleForm = ({ onSaved, onCancel }) => {
       <ButtonGroup>
         <Button appearance="primary" onClick={save} isDisabled={saving}>Save draft</Button>
         <Button onClick={onCancel}>Cancel</Button>
-      </ButtonGroup>
-    </Stack>
-  );
-};
-
-const DraftActions = ({ rule, onChanged }) => {
-  const c = rule.check ?? {};
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({
-    paths: (c.files ?? []).join('\n'),
-    mustContain: (c.must_contain ?? []).join('\n'),
-    mustNotContain: (c.must_not_contain ?? []).join('\n'),
-    action: c.action,
-  });
-  const [errors, setErrors] = useState({});
-  const [busy, setBusy] = useState(false);
-  const run = async (name, payload) => {
-    setBusy(true);
-    const res = await invoke(name, { id: rule.id, ...payload });
-    setBusy(false);
-    if (res.errors) return setErrors(errorsByField(res.errors));
-    if (res.error) return setErrors({ form: [res.error] });
-    setEditing(false);
-    onChanged();
-  };
-  return (
-    <Stack space="space.100">
-      {editing && <CheckFields form={form} setForm={setForm} errors={errors} />}
-      <FieldErrors messages={errors.form} />
-      <ButtonGroup>
-        {editing ? (
-          <>
-            <Button appearance="primary" isDisabled={busy} onClick={() => run('updateCheck', checkPayload(form))}>Save check</Button>
-            <Button onClick={() => setEditing(false)}>Cancel</Button>
-          </>
-        ) : (
-          <>
-            <Button appearance="primary" isDisabled={busy} onClick={() => run('approveRule')}>Approve</Button>
-            <Button appearance="danger" isDisabled={busy} onClick={() => run('rejectRule')}>Reject</Button>
-            <Button onClick={() => setEditing(true)}>Edit check</Button>
-          </>
-        )}
       </ButtonGroup>
     </Stack>
   );
@@ -230,11 +143,15 @@ const App = () => {
     try {
       const res = await invoke('listRules', { status: filter });
       setState(res.error ? { error: res.error } : { rules: res.rules, isAdmin: res.isAdmin });
+      // Keep only ids that are still visible drafts, so the bar never acts on hidden rules.
+      if (!res.error) setSelected((sel) => sel.filter((id) => res.rules.some((r) => r.id === id && r.status === 'draft')));
     } catch {
       setState({ error: 'Could not load rules.' });
     }
   };
   useEffect(() => {
+    setSelected([]);
+    setBatch({});
     load();
   }, [filter]);
 
@@ -244,7 +161,7 @@ const App = () => {
     return r ? `${r.code} ${r.title}` : id;
   };
   const toggle = (id) => setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
-  const runBatch = async (resolver, verb) => {
+  const runBatch = async (resolver, verb, action) => {
     setBatch({ busy: resolver });
     let res;
     try {
@@ -253,20 +170,21 @@ const App = () => {
       res = { error: 'Could not reach Preflight. Try again.' };
     }
     setSelected([]);
-    setBatch({ res, verb });
+    setBatch({ res, verb, action });
     load();
   };
 
   let batchMessage = null;
-  const { res, verb } = batch;
+  const { res, verb, action } = batch;
+  const count = (n) => `${n} rule${n === 1 ? '' : 's'}`;
   if (res?.error)
     batchMessage = (
-      <SectionMessage appearance="error" title={`Could not ${verb.toLowerCase()} the selected rules`}>
+      <SectionMessage appearance="error" title={`Could not ${action} the selected rules`}>
         <Text>{res.error}</Text>
       </SectionMessage>
     );
   else if (res && !res.failed.length)
-    batchMessage = <SectionMessage appearance="success" title={`${verb} ${res.succeeded.length} rules`} />;
+    batchMessage = <SectionMessage appearance="success" title={`${verb} ${count(res.succeeded.length)}`} />;
   else if (res)
     batchMessage = (
       <SectionMessage appearance="warning" title={`${verb} ${res.succeeded.length}, ${res.failed.length} failed`}>
@@ -301,23 +219,24 @@ const App = () => {
           <Checkbox
             label="Select all drafts"
             isChecked={drafts.every((r) => selected.includes(r.id))}
+            isDisabled={!!batch.busy}
             onChange={(e) => setSelected(e.target.checked ? drafts.map((r) => r.id) : [])}
           />
         )}
         {selected.length > 0 && (
           <Inline space="space.100" alignBlock="center" shouldWrap>
             <Text weight="bold">{`${selected.length} selected`}</Text>
-            <Button appearance="primary" isDisabled={!!batch.busy} isLoading={batch.busy === 'approveRules'} onClick={() => runBatch('approveRules', 'Approved')}>
+            <Button appearance="primary" isDisabled={!!batch.busy} isLoading={batch.busy === 'approveRules'} onClick={() => runBatch('approveRules', 'Approved', 'approve')}>
               Approve selected
             </Button>
-            <Button appearance="danger" isDisabled={!!batch.busy} isLoading={batch.busy === 'rejectRules'} onClick={() => runBatch('rejectRules', 'Rejected')}>
+            <Button appearance="danger" isDisabled={!!batch.busy} isLoading={batch.busy === 'rejectRules'} onClick={() => runBatch('rejectRules', 'Rejected', 'reject')}>
               Reject selected
             </Button>
           </Inline>
         )}
         {state.rules.map((r) => (
           <RuleCard key={r.id} rule={r}>
-            {r.status === 'draft' && <Checkbox label={`Select ${r.code} ${r.title}`} isChecked={selected.includes(r.id)} onChange={() => toggle(r.id)} />}
+            {r.status === 'draft' && <Checkbox label={`Select ${r.code} ${r.title}`} isChecked={selected.includes(r.id)} isDisabled={!!batch.busy} onChange={() => toggle(r.id)} />}
             {r.status === 'draft' && <DraftActions rule={r} onChanged={load} />}
             {(state.isAdmin || (accountId && r.ownerAccount === accountId)) && <OwnerControl rule={r} onChanged={load} />}
           </RuleCard>
