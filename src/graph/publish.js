@@ -57,6 +57,7 @@ export const getPublishError = async () => (await kvs.get(ERROR_KEY)) ?? null;
 
 // graph:connector datasource.onConnectionChange: remember the connection publishRule writes to (VERIFY event shape live).
 export async function onConnectionChange(event) {
-  if (event?.action === 'DELETED') await kvs.delete(CONNECTION_KEY);
-  else if (event?.connectionId) await kvs.set(CONNECTION_KEY, event.connectionId);
+  const e = event?.body ?? event; // docs show both shapes
+  if (e?.action === 'DELETED') await kvs.delete(CONNECTION_KEY);
+  else if (e?.connectionId) await kvs.set(CONNECTION_KEY, e.connectionId);
 }

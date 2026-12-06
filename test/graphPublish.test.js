@@ -11,7 +11,7 @@ vi.mock('@forge/kvs', () => ({
 const setObjects = vi.fn();
 vi.mock('@forge/teamwork-graph', () => ({ graph: { setObjects: (...a) => setObjects(...a) } }));
 
-const { ruleToDocument, publishRule, getPublishError } = await import('../src/graph/publish.js');
+const { ruleToDocument, publishRule, getPublishError, onConnectionChange } = await import('../src/graph/publish.js');
 const rule = { id: 'r1', title: 'Use idempotency keys', why: 'Double charges in INC-1', ownerAccount: 'acc-1', check: { files: ['src/pay/**'], must_contain: ['idempotencyKey'] } };
 
 beforeEach(() => {
@@ -45,5 +45,14 @@ describe('Teamwork Graph publish', () => {
     await publishRule(rule);
     expect(setObjects).toHaveBeenCalledWith({ objects: [expect.objectContaining({ id: 'preflight-rule-r1' })], connectionId: 'conn-1' });
     expect(await getPublishError()).toBeNull();
+  });
+
+  test('onConnectionChange stores and clears the connection id, top-level or under body', async () => {
+    await onConnectionChange({ body: { action: 'CREATED', connectionId: 'c-body' } });
+    expect(store.get('graph-connection-id')).toBe('c-body');
+    await onConnectionChange({ action: 'UPDATED', connectionId: 'c-top' });
+    expect(store.get('graph-connection-id')).toBe('c-top');
+    await onConnectionChange({ body: { action: 'DELETED', connectionId: 'c-top' } });
+    expect(store.has('graph-connection-id')).toBe(false);
   });
 });
