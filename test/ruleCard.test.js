@@ -1,11 +1,18 @@
 import { expect, test, vi } from 'vitest';
 
-vi.mock('@forge/react', () => ({ xcss: (s) => s }));
-const { formatRule } = await import('../src/shared/RuleCard.jsx');
+vi.mock('@forge/react', () => ({ xcss: (s) => s, Box: 'Box', Heading: 'Heading', Inline: 'Inline', Link: 'Link', Lozenge: 'Lozenge', Stack: 'Stack', Text: 'Text', User: 'User' }));
+const { formatRule, RuleCard } = await import('../src/shared/RuleCard.jsx');
 
 test('formatRule tolerates missing owner, sources and trust', () => {
   const f = formatRule({ code: 'PF-1', title: 'T', status: 'draft', check: { action: 'warn' } });
   expect(f).toMatchObject({ title: 'PF-1 · T', owner: null, sources: [], trust: '—', approvedAt: null });
   expect(() => formatRule(null)).not.toThrow();
   expect(formatRule({ status: 'approved', approvedBy: 'a', approvedAt: 'now' })).toMatchObject({ approvedBy: 'a', approvedAt: 'now' });
+});
+
+test('RuleCard without related work renders the same as before', () => {
+  const rule = { code: 'PF-1', title: 'T', status: 'draft' };
+  const base = JSON.stringify(RuleCard({ rule }));
+  expect(JSON.stringify(RuleCard({ rule, related: [] }))).toBe(base);
+  expect(JSON.stringify(RuleCard({ rule, related: [{ key: 'PR', summary: 'Fix', url: 'https://x' }] }))).toContain('Related work');
 });

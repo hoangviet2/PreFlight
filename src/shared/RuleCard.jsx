@@ -33,7 +33,7 @@ const Field = ({ label, children }) => (
   </Inline>
 );
 
-export const RuleCard = ({ rule, children }) => {
+export const RuleCard = ({ rule, related, children }) => {
   const f = formatRule(rule);
   return (
     <Box xcss={cardStyle}>
@@ -46,6 +46,11 @@ export const RuleCard = ({ rule, children }) => {
         <Field label="Sources">
           {f.sources.length ? f.sources.map((s, i) => (s.url ? <Link key={i} href={s.url}>{s.label}</Link> : <Text key={i}>{s.label}</Text>)) : <Text>{EMPTY}</Text>}
         </Field>
+        {Array.isArray(related) && related.length > 0 && (
+          <Field label="Related work">
+            {related.map((w) => <Link key={w.url} href={w.url}>{`${w.key} · ${w.summary}`}</Link>)}
+          </Field>
+        )}
         <Field label="Owner">{f.owner ? <User accountId={f.owner} /> : <Text>{EMPTY}</Text>}</Field>
         <Field label="Targets"><Text>{f.targets}</Text></Field>
         <Field label="Check"><Text>{f.check}</Text></Field>

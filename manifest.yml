@@ -243,6 +243,8 @@ permissions:
     - read:jira-work
     - write:jira-work
     - storage:app
+    - read:graph:issue:jira
+    - read:graph:pull-request:external
 resources:
   - key: agent-prompt
     path: src/agent

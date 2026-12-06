@@ -25,6 +25,7 @@ Read:
 - [ ] In a scratch function: `await api.asUser().requestTeamworkGraph(\`query { echo(myString: "Hello") }\`)` → works? Needs a live site, not run.
 - [ ] Query something real (work items related to an issue, or people) → returns data on the dev site? Needs a live site, not run.
 - [x] Which scope(s) did the manifest need? From docs, not run on a site: one granular `read:graph:<object>:<product>` scope per object queried (e.g. `read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`); calls run as the user. The docs don't name a separate base scope. Confirm with `forge lint` on the live spike.
+  - Docs: curated query `jiraWorkItemLinkedExternalPullRequests(id: <issue ARI>)` with `read:graph:issue:jira` + `read:graph:pull-request:external`, used by `getRelatedWork`. Still VERIFY on a live site: the node type name `ExternalPullRequest` and its `title`/`url` fields.
 
 Write:
 - [ ] Ask Forge MCP (`search-forge-docs`) / docs: can a `graph:connector` describe our **own app's** data (rules) rather than an external system? Which **object type** fits (`atlassian:document`?) Object type: confirmed in the docs as an example id `atlassian:document` (https://developer.atlassian.com/platform/forge/manifest-reference/modules/teamwork-graph-connector/, from docs, not run on a site); the object type reference calls the same concept `ExternalDocument` (https://developer.atlassian.com/platform/teamwork-graph/api-reference/object-types/ExternalDocument/), unresolved. Own-app data: docs don't answer; needs the live spike.

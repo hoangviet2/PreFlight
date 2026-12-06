@@ -186,7 +186,7 @@ Agent prompt essentials (in `src/agent/prompt.txt`):
 
 ## 7. Teamwork Graph
 
-- **Read (P0):** `api.asUser().requestTeamworkGraph(gql)` from backend functions to enrich rule cards (related work items, owner). GraphQL API, Preview. Scopes: one `read:graph:<object>:<product>` per object queried; the docs name no separate base scope (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/; from docs, not run on a site).
+- **Read (P0, built):** `getRelatedWork` in `src/resolvers/jira-global-page.js` calls `api.asUser().requestTeamworkGraph` with the curated query `jiraWorkItemLinkedExternalPullRequests` (https://developer.atlassian.com/platform/teamwork-graph/curated-queries/; raw `cypherQuery` is unavailable to new apps) for each rule's Jira source issues, and the global page shows the PRs as "Related work" on rule cards. Issue ARIs are passed only as variables; 5 s timeout; failure shows nothing.
 - **Write (P1):** publish approved rules so Rovo Search/Chat can find them. Plan: `graph:connector` module + `@forge/teamwork-graph` SDK, object type `atlassian:document` (example id in https://developer.atlassian.com/platform/forge/manifest-reference/modules/teamwork-graph-connector/; object type reference name `ExternalDocument`, https://developer.atlassian.com/platform/teamwork-graph/api-reference/object-types/ExternalDocument/, unresolved). Connectors can ingest documents (https://developer.atlassian.com/platform/teamwork-graph/connector-reference/overview/). VERIFY on the live spike (RISK_CHECKS step 2), the docs don't answer these: whether a connector can describe our own app's data, and whether `graph:connector` needs an EAP.
 - **Decision:** read go; write pending the live spike. **Fallback:** if write isn't working by end of day 2, skip it, keep read, rules stay in Forge SQL, and the TWG bonus write-up explains what's read and why.
 - Slack context is read **by Rovo** (Atlassian's Slack connector) — the app doesn't call Slack.
@@ -211,6 +211,7 @@ Jira app (root `manifest.yml`):
 - Declared now: `read:jira-work` (the bridge settings resolver calls `GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the user, so only Jira admins see the URL and secret; `forge lint` names this scope; the demo-data admin page also uses it for project search and JQL search), `write:jira-work` (demo-data admin page creates and deletes the `preflight-demo` issues as the user via `POST`/`DELETE /rest/api/3/issue`), `storage:app` (`@forge/kvs` `setSecret` stores the per-install bridge secret)
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
 - Teamwork Graph: one granular `read:graph:<object>:<product>` scope per object queried: `read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`; no separate base scope named in the docs; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
+- Declared for `getRelatedWork`: `read:graph:issue:jira` (start type of the curated query: the Jira work item) and `read:graph:pull-request:external` (returned type: linked PRs). `read:jira-work` covers its `GET /rest/api/3/issue/{key}` lookup of the issue id for the ARI.
 - `read:jira-work` also covers the agent's lesson actions (`list-lesson-sources` JQL search and `read-lesson-source` issue read, both `asUser`).
 - `write:jira-work` also covers the "Draft a rule?" comment the issue-updated listener posts `asApp` (`POST /rest/api/3/issue/{key}/comment`). No new scope.
 - `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
@@ -232,6 +233,7 @@ Bridge config: the main path is per install. Jira: `getBridgeSettings` / `regene
 | Bitbucket not connected | Rules still drafted/approved; library shows "Connect Bitbucket to enforce checks"; `get_rules` via MCP still works |
 | Rovo off | Library + manual rule creation + PR checks still work; agent features show an explanation |
 | External MCP not enabled | Admin page shows exact enable steps; rules still available to Rovo agents in Studio |
+| TWG read unavailable | Rule cards show no "Related work" field; `getRelatedWork` logs a warning and returns `{ related: {} }` |
 | TWG write unavailable | Rules stored in Forge SQL only; banner in admin page |
 | Slack not connected | No Slack features; nothing breaks |
 
