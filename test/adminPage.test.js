@@ -19,8 +19,9 @@ vi.mock('../src/db/rules.js', () => ({
 }));
 
 const requestJira = vi.fn();
+const requestConfluence = vi.fn();
 vi.mock('@forge/api', () => ({
-  default: { asUser: () => ({ requestJira }) },
+  default: { asUser: () => ({ requestJira, requestConfluence }) },
   route: (s, ...v) => s.reduce((a, p, i) => a + p + (v[i] === undefined ? '' : encodeURIComponent(v[i])), ''),
 }));
 
@@ -46,7 +47,24 @@ function jira({ admin = true, issues = [], onCreate } = {}) {
 }
 const creates = () => requestJira.mock.calls.filter(([, init]) => init?.method === 'POST');
 
-beforeEach(() => vi.clearAllMocks());
+// Fake Confluence: `pages` is what the label search returns; `space` null means no space.
+function confluence({ pages = [], space = { id: 's1' }, failDelete } = {}) {
+  let n = 0;
+  requestConfluence.mockImplementation(async (path, init) => {
+    if (path.includes('/spaces')) return reply({ results: space ? [space] : [] });
+    if (path.includes('content/search')) return reply({ results: pages });
+    if (init?.method === 'DELETE') return path.endsWith(failDelete) ? reply({}, 403) : reply(null, 204);
+    if (path.endsWith('/label')) return reply({});
+    if (path.endsWith('/pages')) return reply({ id: `${++n}` });
+    throw new Error(`unexpected ${path}`);
+  });
+}
+const pageCreates = () => requestConfluence.mock.calls.filter(([p]) => p.endsWith('/pages'));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  requestConfluence.mockRejectedValue(new Error('missing scope'));
+});
 
 describe('admin page resolvers', () => {
   test('non-admins are refused by every resolver', async () => {
@@ -116,5 +134,70 @@ describe('admin page resolvers', () => {
     expect(deleted).toEqual(['/rest/api/3/issue/PAY-1', '/rest/api/3/issue/PAY-2']);
     expect(db.deleteDemoRules).toHaveBeenCalled();
     expect(res.created.map((c) => c.key ?? c.code)).toEqual(['PAY-1', 'PAY-2', 'PF-7']);
+  });
+
+  test('load with Confluence creates 3 labelled postmortems linked to issues and no rules', async () => {
+    jira();
+    confluence();
+    const res = await handler.loadDemoData({ payload: { projectKey: 'PAY' }, context });
+    expect(res.confluence).toBeUndefined();
+    expect(res.failed).toEqual([]);
+    expect(res.created.filter((c) => c.kind === 'page')).toHaveLength(3);
+    expect(db.createRule).not.toHaveBeenCalled();
+    const bodies = pageCreates().map(([, i]) => JSON.parse(i.body));
+    expect(bodies[0]).toMatchObject({ spaceId: 's1', title: 'Postmortem — Double charge, Oct 2026' });
+    expect(bodies.map((b) => b.body.value.match(/href="\/browse\/(PAY-\d)"/)[1])).toEqual(['PAY-1', 'PAY-2', 'PAY-3']);
+    const labels = requestConfluence.mock.calls.filter(([p]) => p.endsWith('/label'));
+    expect(labels).toHaveLength(3);
+    expect(JSON.parse(labels[0][1].body).map((l) => l.name)).toEqual(['postmortem', 'preflight-demo']);
+  });
+
+  test('second load with existing pages skips them and creates none', async () => {
+    jira({ issues: [{ key: 'PAY-9' }] });
+    confluence({ pages: ['Postmortem — Double charge, Oct 2026', 'Postmortem — Provider timeouts, Sep 2026', 'Postmortem — JPY refunds, Nov 2026'].map((title, i) => ({ id: `${i}`, title })) });
+    const res = await handler.loadDemoData({ payload: { projectKey: 'PAY' }, context });
+    expect(pageCreates()).toHaveLength(0);
+    expect(res.skipped.filter((s) => s.kind === 'page')).toHaveLength(3);
+    expect(db.createRule).not.toHaveBeenCalled();
+  });
+
+  test('no Confluence space: message, issues still created, 3 pre-made rules', async () => {
+    jira();
+    confluence({ space: null });
+    db.getRuleByCode.mockResolvedValue(null);
+    const res = await handler.loadDemoData({ payload: { projectKey: 'PAY' }, context });
+    expect(res.confluence).toMatch(/no Confluence space/);
+    expect(res.created.filter((c) => c.kind === 'issue')).toHaveLength(4);
+    expect(res.created.filter((c) => c.kind === 'rule').map((c) => c.note)).toEqual(['pre-made', 'pre-made', 'pre-made']);
+    expect(db.createRule).toHaveBeenCalledTimes(3);
+  });
+
+  test('Confluence call throwing also falls back to pre-made rules', async () => {
+    jira();
+    db.getRuleByCode.mockResolvedValue(null);
+    const res = await handler.loadDemoData({ payload: { projectKey: 'PAY' }, context });
+    expect(res.confluence).toBe('missing scope');
+    expect(db.createRule).toHaveBeenCalledTimes(3);
+  });
+
+  test('remove deletes demo pages, reports a failed page, still removes issues and rules', async () => {
+    jira({ issues: [{ key: 'PAY-1' }] });
+    const [a, b] = ['Postmortem — Double charge, Oct 2026', 'Postmortem — JPY refunds, Nov 2026'];
+    confluence({ pages: [{ id: '10', title: a }, { id: '11', title: b }, { id: '12', title: 'Hand-labelled page' }], failDelete: '/11' });
+    const res = await handler.removeDemoData({ context });
+    const search = requestConfluence.mock.calls.find(([p]) => p.includes('content/search'))[0];
+    expect(decodeURIComponent(search)).toContain('label = "preflight-demo"');
+    expect(res.created.map((c) => c.key ?? c.code)).toEqual([a, 'PAY-1', 'PF-7']);
+    expect(res.failed).toEqual([{ item: b, error: 'Confluence returned 403' }]);
+    const deleted = requestConfluence.mock.calls.filter(([, i]) => i?.method === 'DELETE').map(([p]) => p);
+    expect(deleted).toEqual(['/wiki/api/v2/pages/10', '/wiki/api/v2/pages/11']);
+    expect(db.deleteDemoRules).toHaveBeenCalled();
+  });
+
+  test('remove reports a Confluence failure as one item', async () => {
+    jira({ issues: [] });
+    const res = await handler.removeDemoData({ context });
+    expect(res.failed).toEqual([{ item: 'Confluence pages', error: 'missing scope' }]);
+    expect(db.deleteDemoRules).toHaveBeenCalled();
   });
 });

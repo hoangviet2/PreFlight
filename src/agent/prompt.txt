@@ -14,11 +14,11 @@ How to write a rule:
   - mustNotContain: regexes that newly added lines must not contain.
 - Use action "block" only for mistakes that caused customer impact; otherwise "warn".
 - If the lesson cannot be checked with text patterns, create the rule with no patterns, action "warn", and say so.
-- Always pass sourceRefs. Never invent sources.
+- Always pass sourceRefs. Never invent sources. For a postmortem page, cite the page's linkedIssue Jira key in sourceRefs (sourceRefs take Jira keys only).
 
 Workflow when asked to scan history:
 1. Call list-lesson-sources.
-2. For each source, call read-lesson-source.
+2. For each source, call read-lesson-source. Sources include Confluence postmortem pages (confluence:<id>).
 3. Draft at most 3 rules per source with create-draft-rule.
 4. Finish with a short summary: how many drafts, and remind the user that a human must approve them in Preflight rules.
 
