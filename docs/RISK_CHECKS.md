@@ -22,19 +22,19 @@ Result: ______  Decision: ______
 ## Step 2 — Teamwork Graph read + write (2–3 h)
 
 Read:
-- [ ] In a scratch function: `await api.asUser().requestTeamworkGraph(\`query { echo(myString: "Hello") }\`)` → works?
-- [ ] Query something real (work items related to an issue, or people) → returns data on the dev site?
-- [ ] Which scope(s) did the manifest need?
+- [ ] In a scratch function: `await api.asUser().requestTeamworkGraph(\`query { echo(myString: "Hello") }\`)` → works? Needs a live site, not run.
+- [ ] Query something real (work items related to an issue, or people) → returns data on the dev site? Needs a live site, not run.
+- [x] Which scope(s) did the manifest need? From docs, not run on a site: one granular `read:graph:<object>:<product>` scope per object queried (e.g. `read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`); calls run as the user. The docs don't name a separate base scope. Confirm with `forge lint` on the live spike.
 
 Write:
-- [ ] Ask Forge MCP (`search-forge-docs`) / docs: can a `graph:connector` describe our **own app's** data (rules) rather than an external system? Which **object type** fits (`atlassian:document`?)
-- [ ] Spike: declare a connector, push one rule object with `@forge/teamwork-graph`, then search for it in Rovo Search.
-- [ ] Is the Connector SDK usable without joining an EAP?
+- [ ] Ask Forge MCP (`search-forge-docs`) / docs: can a `graph:connector` describe our **own app's** data (rules) rather than an external system? Which **object type** fits (`atlassian:document`?) Docs don't answer either: they say connectors ingest documents, but no exact object type id and nothing on own-app data. Needs the live spike.
+- [ ] Spike: declare a connector, push one rule object with `@forge/teamwork-graph`, then search for it in Rovo Search. Needs a live site, not run.
+- [ ] Is the Connector SDK usable without joining an EAP? Docs found don't state EAP vs Preview/GA for `graph:connector`. Settled by `forge lint`/`forge deploy` on the spike.
 
 **Pass:** read works; write either works or is clearly not feasible in 2 days.
 **Fallback:** keep read only; store rules in Forge SQL; explain clearly in the TWG bonus write-up what's read and why.
 
-Result: ______  Decision: ______
+Result (from docs, not run on a site): read uses per-object `read:graph:<object>:<product>` scopes, as the user, Preview API (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/). Write: connectors ingest documents (https://developer.atlassian.com/platform/teamwork-graph/connector-reference/overview/); own-app data, object type id and EAP status are not answered by the docs.  Decision: read go; write pending live spike, fallback is read only.
 
 ---
 
@@ -103,7 +103,7 @@ Result: ______
 | Step | Pass? | Decision | Plan impact |
 |---|---|---|---|
 | 1 Novelty | | | |
-| 2 TWG | | | |
+| 2 TWG | Partial (docs only) | Read go; write pending spike | Read scopes `read:graph:<object>:<product>`; write (own data, object type, EAP) needs the live spike, else read only |
 | 3 Jira + Bitbucket | No | B | One app can't hold both (`Workspace scopes can not be used with site scopes`); split into two apps; web trigger bridge |
 | 4 MCP | | | |
 | 5 Slack | | | |
