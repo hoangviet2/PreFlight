@@ -14,6 +14,7 @@ vi.mock('@forge/resolver', () => ({
 vi.mock('../src/db/rules.js', () => ({
   createRule: vi.fn(async (r) => ({ id: 'new', ...r })),
   getRuleById: vi.fn(),
+  listAllRuleEvents: vi.fn(async () => []),
   listRules: vi.fn(async () => []),
   updateRule: vi.fn(async (id, f) => ({ id, ...f })),
 }));
@@ -40,6 +41,12 @@ const valid = { title: 'T', why: 'W', paths: ['src/**'], mustContain: ['x'], act
 beforeEach(() => vi.clearAllMocks());
 
 describe('global page resolvers', () => {
+  test('getNearMisses summarizes all rule events and is wrapped in safe', async () => {
+    expect(await handler.getNearMisses({})).toEqual({ total: 0, human: 0, ai: 0, byRule: {} });
+    db.listAllRuleEvents.mockRejectedValueOnce(new Error('db down'));
+    expect((await handler.getNearMisses({})).error).toBeTruthy();
+  });
+
   test('create with invalid glob or regex returns field errors and writes nothing', async () => {
     const res = await handler.createRule({ payload: { ...valid, paths: ['src/[x'], mustContain: ['('] }, context });
     expect(res.errors.map((e) => e.field)).toEqual(['paths[0]', 'mustContain[0]']);

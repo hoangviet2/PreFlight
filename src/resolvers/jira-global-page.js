@@ -4,7 +4,8 @@ const Resolver = ResolverModule.default ?? ResolverModule;
 import api, { route, webTrigger } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { randomBytes } from 'node:crypto';
-import { createRule, getRuleById, listRules, updateRule } from '../db/rules.js';
+import { createRule, getRuleById, listAllRuleEvents, listRules, updateRule } from '../db/rules.js';
+import { summarizeNearMisses } from '../checks/nearMiss.js';
 import { validateRule } from '../checks/validateRule.js';
 import { adminOnly, approveOne, approveRule, isJiraAdmin, rejectOne, rejectRule, safe, toCheck, updateCheck } from './shared.js';
 
@@ -21,6 +22,9 @@ resolver.define(
     return { rules, isAdmin: await isJiraAdmin() };
   }),
 );
+
+// Separate from listRules so a failure here never hides the rule list.
+resolver.define('getNearMisses', safe(async () => summarizeNearMisses(await listAllRuleEvents(), Date.now())));
 
 resolver.define(
   'createRule',

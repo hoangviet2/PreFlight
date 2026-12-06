@@ -164,18 +164,24 @@ export async function addLessonSourceOnce({ sourceType, sourceRef, url }) {
   return true;
 }
 
+const toEvent = (r) => ({
+  id: r.id,
+  ruleId: r.rule_id,
+  type: r.type,
+  actorType: r.actor_type,
+  actorId: r.actor_id,
+  ref: r.ref,
+  detail: r.detail,
+  createdAt: r.created_at,
+});
+
 export async function listRuleEvents(ruleId) {
-  const rows = await query('SELECT * FROM rule_events WHERE rule_id = ? ORDER BY created_at DESC', ruleId);
-  return rows.map((r) => ({
-    id: r.id,
-    ruleId: r.rule_id,
-    type: r.type,
-    actorType: r.actor_type,
-    actorId: r.actor_id,
-    ref: r.ref,
-    detail: r.detail,
-    createdAt: r.created_at,
-  }));
+  return (await query('SELECT * FROM rule_events WHERE rule_id = ? ORDER BY created_at DESC', ruleId)).map(toEvent);
+}
+
+// ponytail: unbounded read; add a created_at filter if rule_events grows large.
+export async function listAllRuleEvents() {
+  return (await query('SELECT * FROM rule_events')).map(toEvent);
 }
 
 // Removes seeded rules and their child rows. Scoped to is_demo so real rules are never touched.
