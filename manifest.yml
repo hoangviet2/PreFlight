@@ -286,3 +286,8 @@ app:
       - lessons
       - code-checks
   id: ari:cloud:ecosystem::app/323ba458-b213-4b11-94b8-2fad9ea8c271
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
