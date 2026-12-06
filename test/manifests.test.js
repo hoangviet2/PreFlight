@@ -30,7 +30,7 @@ test('Bitbucket manifest declares the merge check on merge and reviewer status',
 test('MCP tools list propose-rule and report-near-miss with their own inputs', () => {
   const text = read('.');
   expect(text).toMatch(/key: preflight-mcp\n\s+name: Preflight\n\s+tools:\n\s+- get-rules\n\s+- propose-rule\n\s+- report-near-miss\n/);
-  const inputs = (key) => [...text.split(`- key: ${key}\n`)[1].split(/\n {4}- key: |\n  function:/)[0].matchAll(/^ {8}(\w+):$/gm)].map((m) => m[1]);
+  const inputs = (key) => [...text.split(`- key: ${key}\n`)[1].split(/\n {4}- key: |\n {2}function:/)[0].matchAll(/^ {8}(\w+):$/gm)].map((m) => m[1]);
   expect(inputs('create-draft-rule')).toEqual(['title', 'why', 'paths', 'mustContain', 'mustNotContain', 'action', 'sourceRefs', 'owner']);
   expect(inputs('propose-rule')).toEqual(['title', 'why', 'paths', 'sourceRef']);
   expect(inputs('report-near-miss')).toEqual(['ruleCode', 'summary', 'ref']);
