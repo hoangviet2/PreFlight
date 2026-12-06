@@ -94,7 +94,7 @@ Priority: **P0** = must ship for submission · **P1** = ship if on schedule · *
 ### F6. Near-miss counter (P0, simple)
 - A single headline on the library page: "**7 repeat mistakes stopped this month** — 3 from humans, 4 from AI assistants", plus a small list of recent events.
 - Near miss rules: PR had a failing rule, then a later commit made it pass before merge → human near miss. `report_near_miss` call → AI near miss.
-- Trust: acknowledged-and-merged warnings with no follow-up incident lower trust slightly; rules with trust < 0.3 are flagged **stale** for review. (P1)
+- Trust: acknowledged-and-merged warnings with no follow-up incident lower trust slightly; rules with trust < 0.3 are flagged **stale** for review. (P1) Built as a daily job; the "no follow-up incident" exception is not built yet.
 
 ### F7. Demo-data seeder (P0)
 - Admin page button "Load demo data": creates real Jira issues (incident + reopened bug), Confluence postmortem pages, and a few draft rules; shows what was created with links; "Remove demo data" cleans up.

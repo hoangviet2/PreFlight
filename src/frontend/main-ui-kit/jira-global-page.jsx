@@ -22,6 +22,7 @@ const FILTERS = [
   { label: 'Draft', value: 'draft' },
   { label: 'Approved', value: 'approved' },
   { label: 'Rejected', value: 'rejected' },
+  { label: 'Stale', value: 'stale' },
 ];
 
 const NewRuleForm = ({ onSaved, onCancel }) => {
