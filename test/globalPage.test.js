@@ -19,9 +19,10 @@ vi.mock('../src/db/rules.js', () => ({
 }));
 
 const requestJira = vi.fn();
+const requestTeamworkGraph = vi.fn();
 const secrets = new Map();
 vi.mock('@forge/api', () => ({
-  default: { asUser: () => ({ requestJira }) },
+  default: { asUser: () => ({ requestJira, requestTeamworkGraph }) },
   route: (s, ...v) => s.reduce((a, p, i) => a + p + (v[i] ?? ''), ''),
   webTrigger: { getUrl: async (key) => `https://x.hello.atlassian-dev.net/${key}` },
 }));
@@ -32,7 +33,7 @@ const admin = (yes) =>
   requestJira.mockResolvedValue({ ok: true, json: async () => ({ permissions: { ADMINISTER: { havePermission: yes } } }) });
 
 const db = await import('../src/db/rules.js');
-const { handler } = await import('../src/resolvers/jira-global-page.js');
+const { handler, toRelatedWork } = await import('../src/resolvers/jira-global-page.js');
 const context = { accountId: 'ctx-user' };
 const valid = { title: 'T', why: 'W', paths: ['src/**'], mustContain: ['x'], action: 'warn' };
 
@@ -178,5 +179,44 @@ describe('bridge settings', () => {
     }
     expect(secrets.size).toBe(0);
     expect(String(requestJira.mock.calls[0][0])).toContain('mypermissions?permissions=ADMINISTER');
+  });
+});
+
+describe('related work', () => {
+  const rule = { id: 'r1', sources: [{ sourceType: 'jira', sourceRef: 'ABC-1' }, { sourceType: 'jira', sourceRef: 'bad ref' }] };
+  const ctx = { cloudId: 'c1' };
+  beforeEach(() => {
+    db.getRuleById.mockResolvedValue(rule);
+    requestJira.mockResolvedValue({ ok: true, json: async () => ({ id: '10001' }) });
+  });
+
+  test('toRelatedWork drops malformed, non-https and duplicate nodes and caps at 5', () => {
+    expect(toRelatedWork(null)).toEqual([]);
+    expect(toRelatedWork({ edges: 'x' })).toEqual([]);
+    const edges = [{ node: { url: 'http://x', title: 'a' } }, null, ...Array.from({ length: 7 }, (_, i) => ({ node: { url: `https://x/${i % 6}`, title: `t${i}` } }))];
+    const out = toRelatedWork({ edges });
+    expect(out).toHaveLength(5);
+    expect(out[0]).toEqual({ key: 'PR', summary: 't0', url: 'https://x/0' });
+  });
+
+  test('passes issue ARIs only as variables and maps PRs to the rule', async () => {
+    requestTeamworkGraph.mockResolvedValue({ ok: true, json: async () => ({ data: { w0: { edges: [{ node: { title: 'Fix', url: 'https://bb/pr/1' } }] } } }) });
+    const res = await handler.getRelatedWork({ payload: { ruleIds: ['r1'] }, context: ctx });
+    const [query, variables] = requestTeamworkGraph.mock.calls[0];
+    expect(variables).toEqual({ id0: 'ari:cloud:jira:c1:issue/10001' });
+    expect(query).not.toContain('ari:');
+    expect(query).not.toContain('ABC-1');
+    expect(res).toEqual({ related: { r1: [{ key: 'PR', summary: 'Fix', url: 'https://bb/pr/1' }] } });
+  });
+
+  test('a rejected or slow graph call gives empty related work', async () => {
+    requestTeamworkGraph.mockRejectedValue(new Error('403'));
+    expect(await handler.getRelatedWork({ payload: { ruleIds: ['r1'] }, context: ctx })).toEqual({ related: {} });
+    vi.useFakeTimers();
+    requestTeamworkGraph.mockReturnValue(new Promise(() => {}));
+    const pending = handler.getRelatedWork({ payload: { ruleIds: ['r1'] }, context: ctx });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await pending).toEqual({ related: {} });
+    vi.useRealTimers();
   });
 });

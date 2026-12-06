@@ -137,6 +137,7 @@ const App = () => {
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState([]);
   const [batch, setBatch] = useState({});
+  const [related, setRelated] = useState({});
   const accountId = useProductContext()?.accountId;
 
   const load = async () => {
@@ -146,6 +147,8 @@ const App = () => {
       setState(res.error ? { error: res.error } : { rules: res.rules, isAdmin: res.isAdmin });
       // Keep only ids that are still visible drafts, so the bar never acts on hidden rules.
       if (!res.error) setSelected((sel) => sel.filter((id) => res.rules.some((r) => r.id === id && r.status === 'draft')));
+      // Not awaited: cards render now, related work fills in later or never.
+      if (!res.error) invoke('getRelatedWork', { ruleIds: res.rules.map((r) => r.id) }).then((r) => setRelated(r?.related ?? {}), () => {});
     } catch {
       setState({ error: 'Could not load rules.' });
     }
@@ -236,7 +239,7 @@ const App = () => {
           </Inline>
         )}
         {state.rules.map((r) => (
-          <RuleCard key={r.id} rule={r}>
+          <RuleCard key={r.id} rule={r} related={related[r.id]}>
             {r.status === 'draft' && <Checkbox label="Select" aria-labelledby={`rule-${r.id}`} isChecked={selected.includes(r.id)} isDisabled={!!batch.busy} onChange={() => toggle(r.id)} />}
             {r.status === 'draft' && <DraftActions rule={r} onChanged={load} />}
             {(state.isAdmin || (accountId && r.ownerAccount === accountId)) && <OwnerControl rule={r} onChanged={load} />}
