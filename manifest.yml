@@ -27,6 +27,10 @@ modules:
       events:
         - avi:forge:installed:app
         - avi:forge:upgraded:app
+    - key: issue-updated
+      function: onIssueUpdated
+      events:
+        - avi:jira:updated:issue
   consumer:
     - key: jobs-consumer
       queue: preflight-jobs
@@ -159,6 +163,8 @@ modules:
     - key: jobsHandler
       handler: index.jobsHandler
       timeoutSeconds: 900
+    - key: onIssueUpdated
+      handler: index.onIssueUpdated
     - key: getRules
       handler: index.getRules
     - key: listLessonSources

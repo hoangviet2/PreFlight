@@ -194,7 +194,7 @@ Agent prompt essentials (in `src/agent/prompt.txt`):
 
 | Source | Event | Handler |
 |---|---|---|
-| Jira | `avi:jira:updated:issue` (https://developer.atlassian.com/platform/forge/events-reference/jira/) (status → Reopened, or incident resolved) | `onIssueUpdated` → lesson_sources |
+| Jira | `avi:jira:updated:issue` (https://developer.atlassian.com/platform/forge/events-reference/jira/) **Built.** Bug with a changelog status item to `Reopened` (case-insensitive) → `reopened_bug`; Incident with a status change into the `done` category → `incident`; anything else ignored | `onIssueUpdated` (pure filter `src/triggers/issueUpdated.js`) → queue `preflight-jobs` → one `lesson_sources` row per issue key + "Draft a rule?" comment on first insert |
 | Confluence | `avi:confluence:created:page` (https://developer.atlassian.com/platform/forge/events-reference/confluence/) (label `postmortem`) | `onPageCreated` → lesson_sources |
 | Bitbucket | `avi:bitbucket:fulfilled:pullrequest` (PR merged; filter title starting "Revert"; needs `read:pullrequest:bitbucket`, https://developer.atlassian.com/platform/forge/events-reference/bitbucket/) | `onPullRequestFulfilled` → lesson_sources |
 | Forge | `scheduledTrigger` `trust-decay-daily` (`interval: day`) | `trustDecay` (`src/triggers/trustDecay.js`): each new `acknowledged` event lowers an approved rule's trust by 0.05; below 0.3 → `stale` |
@@ -211,6 +211,7 @@ Jira app (root `manifest.yml`):
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
 - Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
 - `read:jira-work` also covers the agent's lesson actions (`list-lesson-sources` JQL search and `read-lesson-source` issue read, both `asUser`).
+- `write:jira-work` also covers the "Draft a rule?" comment the issue-updated listener posts `asApp` (`POST /rest/api/3/issue/{key}/comment`). No new scope.
 - `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
 - No external fetch.
 

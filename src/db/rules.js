@@ -144,6 +144,26 @@ export async function addRuleEventOnce(event) {
   return true;
 }
 
+// One lesson_sources row per source_ref. True only when this call inserted it.
+export async function addLessonSourceOnce({ sourceType, sourceRef, url }) {
+  const [dup] = await query('SELECT id FROM lesson_sources WHERE source_ref = ? LIMIT 1', sourceRef);
+  if (dup) return false;
+  try {
+    await query(
+      "INSERT INTO lesson_sources (id, source_type, source_ref, url, status, created_at) VALUES (?, ?, ?, ?, 'new', ?)",
+      randomUUID(),
+      sourceType,
+      sourceRef,
+      url,
+      now(),
+    );
+  } catch (err) {
+    if (/duplicate/i.test(String(err?.message ?? err))) return false;
+    throw err;
+  }
+  return true;
+}
+
 export async function listRuleEvents(ruleId) {
   const rows = await query('SELECT * FROM rule_events WHERE rule_id = ? ORDER BY created_at DESC', ruleId);
   return rows.map((r) => ({
