@@ -133,6 +133,21 @@ modules:
           type: string
           required: false
           description: Comma-separated regex patterns that matching files must not contain
+        action:
+          title: Action
+          type: string
+          required: false
+          description: warn or block (default warn)
+        sourceRefs:
+          title: Sources
+          type: string
+          required: true
+          description: Comma-separated Jira issue keys the rule comes from
+        owner:
+          title: Owner
+          type: string
+          required: false
+          description: Atlassian account id of the rule owner
     - key: propose-rule
       name: Propose rule
       function: proposeRule
@@ -180,21 +195,6 @@ modules:
           type: string
           required: true
           description: Where it happened, e.g. a file path or branch
-        action:
-          title: Action
-          type: string
-          required: false
-          description: warn or block (default warn)
-        sourceRefs:
-          title: Sources
-          type: string
-          required: true
-          description: Comma-separated Jira issue keys the rule comes from
-        owner:
-          title: Owner
-          type: string
-          required: false
-          description: Atlassian account id of the rule owner
     - key: explain-rule
       name: Explain rule
       function: explainRule
