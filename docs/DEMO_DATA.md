@@ -22,7 +22,7 @@ Description for PAY-219:
 
 ---
 
-## 2. Confluence postmortems (space ENG, label `postmortem`)
+## 2. Confluence postmortems (space `ENG`, or the first writable space; labels `postmortem` + `preflight-demo`)
 
 ### Page: "Postmortem — Double charge, Oct 2026"
 **Summary:** A retry refactor removed the Idempotency-Key header. 1,284 customers were charged twice for 47 minutes.

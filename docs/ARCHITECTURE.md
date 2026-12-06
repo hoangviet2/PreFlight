@@ -175,7 +175,7 @@ Merge check: `merge-check.js` in the Bitbucket app ("Preflight rules", triggers 
 | `create-draft-rule` | CREATE | `title`, `why`, `paths`, `mustContain`, `mustNotContain`, `action`, `sourceRefs`, `owner` | agent | Validates + stores draft |
 | `explain-rule` | GET | `ruleCode` | agent | Rule card as text, with sources |
 
-Lesson sources are Jira-only for now: `list-lesson-sources` searches incidents and reopened bugs (falling back to plain bug queries on sites without them) and skips keys already cited by a rule; `read-lesson-source` takes a Jira issue key. Confluence, Slack and reverted PRs come later.
+Lesson sources: `list-lesson-sources` searches Jira incidents and reopened bugs (falling back to plain bug queries on sites without them) and Confluence pages labelled `postmortem` (`asUser`, CQL), and skips keys already cited by a rule (pages by their first Jira key, `linkedIssue`). If Confluence fails, the Jira sources still come back. `read-lesson-source` takes a Jira issue key or `confluence:<pageId>` and returns plain text. Rules still cite Jira keys only. Slack and reverted PRs come later.
 
 Input types: `string`, `integer`, `number`, `boolean`; no arrays (https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/). Use comma-separated strings for lists.
 
@@ -213,7 +213,7 @@ Jira app (root `manifest.yml`):
 
 - Jira: `read:jira-work`, `write:jira-work`, `read:jira-user`
 - Declared now: `read:jira-work` (the bridge settings resolver calls `GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the user, so only Jira admins see the URL and secret; `forge lint` names this scope; the demo-data admin page also uses it for project search and JQL search), `write:jira-work` (demo-data admin page creates and deletes the `preflight-demo` issues as the user via `POST`/`DELETE /rest/api/3/issue`), `storage:app` (`@forge/kvs` `setSecret` stores the per-install bridge secret)
-- Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
+- Confluence (declared; demo seeder and lesson actions, all `asUser`): `read:space:confluence` (seeder picks space `ENG` or the first global space, `GET /wiki/api/v2/spaces`), `write:page:confluence` (seeder creates postmortems, `POST /wiki/api/v2/pages`), `write:label:confluence` (seeder labels them `postmortem` + `preflight-demo`, `POST /wiki/rest/api/content/{id}/label`), `delete:page:confluence` (Remove demo data, `DELETE /wiki/api/v2/pages/{id}`), `search:confluence` (CQL label search for seeded pages and `list-lesson-sources`, `GET /wiki/rest/api/content/search`), `read:page:confluence` (`read-lesson-source`, `GET /wiki/api/v2/pages/{id}?body-format=storage`). VERIFY with `forge lint` / `get-api-required-scopes` on deploy.
 - Teamwork Graph: one granular `read:graph:<object>:<product>` scope per object queried: `read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`; no separate base scope named in the docs; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
 - Declared for `getRelatedWork`: `read:graph:issue:jira` (start type of the curated query: the Jira work item) and `read:graph:pull-request:external` (returned type: linked PRs). `read:jira-work` covers its `GET /rest/api/3/issue/{key}` lookup of the issue id for the ARI.
 - `read:jira-work` also covers the agent's lesson actions (`list-lesson-sources` JQL search and `read-lesson-source` issue read, both `asUser`).
@@ -239,6 +239,7 @@ Bridge config: the main path is per install. Jira: `getBridgeSettings` / `regene
 | External MCP not enabled | Admin page shows exact enable steps; rules still available to Rovo agents in Studio |
 | TWG read unavailable | Rule cards show no "Related work" field; `getRelatedWork` logs a warning and returns `{ related: {} }` |
 | TWG write unavailable | Rules stored in Forge SQL only; admin page shows the warning banner "Approved rules are not yet searchable in Rovo…" while `graph-publish-error` is saved |
+| Confluence unavailable | Load demo data inserts the 3 pre-made draft rules (marked pre-made) and the admin page shows a "Confluence is not available" warning with the reason; lesson actions return Jira sources only; Remove reports the page failure and still removes issues and rules |
 | Slack not connected | No Slack features; nothing breaks |
 
 ## 11. Testing
