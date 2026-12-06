@@ -60,7 +60,12 @@ export const DraftActions = ({ rule, onChanged }) => {
   const [busy, setBusy] = useState(false);
   const run = async (name, payload) => {
     setBusy(true);
-    const res = await invoke(name, { id: rule.id, ...payload });
+    let res;
+    try {
+      res = await invoke(name, { id: rule.id, ...payload });
+    } catch {
+      res = { error: 'Could not update the rule.' };
+    }
     setBusy(false);
     if (res.errors) return setErrors(errorsByField(res.errors));
     if (res.error) return setErrors({ form: [res.error] });
