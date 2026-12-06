@@ -261,7 +261,7 @@ const App = () => {
           </Inline>
         )}
         {state.rules.map((r) => (
-          <RuleCard key={r.id} rule={r} related={related[r.id]} nearMisses={nearMisses.byRule?.[r.id] ?? 0}>
+          <RuleCard key={r.id} rule={r} related={related[r.id]} nearMisses={nearMisses.byRule ? (nearMisses.byRule[r.id] ?? 0) : null}>
             {r.status === 'draft' && <Checkbox label="Select" aria-labelledby={`rule-${r.id}`} isChecked={selected.includes(r.id)} isDisabled={!!batch.busy} onChange={() => toggle(r.id)} />}
             {r.status === 'draft' && <DraftActions rule={r} onChanged={load} />}
             {(state.isAdmin || (accountId && r.ownerAccount === accountId)) && <OwnerControl rule={r} onChanged={load} />}
