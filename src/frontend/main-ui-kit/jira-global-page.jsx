@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Button,
   ButtonGroup,
+  Checkbox,
   Heading,
   Inline,
   Label,
@@ -134,6 +135,8 @@ const App = () => {
   const [filter, setFilter] = useState(undefined);
   const [state, setState] = useState({ loading: true });
   const [creating, setCreating] = useState(false);
+  const [selected, setSelected] = useState([]);
+  const [batch, setBatch] = useState({});
   const accountId = useProductContext()?.accountId;
 
   const load = async () => {
@@ -141,13 +144,56 @@ const App = () => {
     try {
       const res = await invoke('listRules', { status: filter });
       setState(res.error ? { error: res.error } : { rules: res.rules, isAdmin: res.isAdmin });
+      // Keep only ids that are still visible drafts, so the bar never acts on hidden rules.
+      if (!res.error) setSelected((sel) => sel.filter((id) => res.rules.some((r) => r.id === id && r.status === 'draft')));
     } catch {
       setState({ error: 'Could not load rules.' });
     }
   };
   useEffect(() => {
+    setSelected([]);
+    setBatch({});
     load();
   }, [filter]);
+
+  const drafts = (state.rules ?? []).filter((r) => r.status === 'draft');
+  const name = (id) => {
+    const r = state.rules?.find((x) => x.id === id);
+    return r ? `${r.code} ${r.title}` : id;
+  };
+  const toggle = (id) => setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const runBatch = async (resolver, verb, action) => {
+    setBatch({ busy: resolver });
+    let res;
+    try {
+      res = await invoke(resolver, { ids: selected });
+    } catch {
+      res = { error: 'Could not reach Preflight. Try again.' };
+    }
+    setSelected([]);
+    setBatch({ res, verb, action });
+    load();
+  };
+
+  let batchMessage = null;
+  const { res, verb, action } = batch;
+  const count = (n) => `${n} rule${n === 1 ? '' : 's'}`;
+  if (res?.error)
+    batchMessage = (
+      <SectionMessage appearance="error" title={`Could not ${action} the selected rules`}>
+        <Text>{res.error}</Text>
+      </SectionMessage>
+    );
+  else if (res && !res.failed.length)
+    batchMessage = <SectionMessage appearance="success" title={`${verb} ${count(res.succeeded.length)}`} />;
+  else if (res)
+    batchMessage = (
+      <SectionMessage appearance="warning" title={`${verb} ${res.succeeded.length}, ${res.failed.length} failed`}>
+        {res.failed.map((f) => (
+          <Text key={f.id}>{`${name(f.id)}: ${f.error}`}</Text>
+        ))}
+      </SectionMessage>
+    );
 
   if (creating) return <NewRuleForm onSaved={() => { setCreating(false); load(); }} onCancel={() => setCreating(false)} />;
 
@@ -170,8 +216,28 @@ const App = () => {
   else
     body = (
       <Stack space="space.200">
+        {drafts.length > 0 && (
+          <Checkbox
+            label="Select all drafts"
+            isChecked={drafts.every((r) => selected.includes(r.id))}
+            isDisabled={!!batch.busy}
+            onChange={(e) => setSelected(e.target.checked ? drafts.map((r) => r.id) : [])}
+          />
+        )}
+        {selected.length > 0 && (
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <Text weight="bold">{`${selected.length} selected`}</Text>
+            <Button appearance="primary" isDisabled={!!batch.busy} isLoading={batch.busy === 'approveRules'} onClick={() => runBatch('approveRules', 'Approved', 'approve')}>
+              Approve selected
+            </Button>
+            <Button appearance="danger" isDisabled={!!batch.busy} isLoading={batch.busy === 'rejectRules'} onClick={() => runBatch('rejectRules', 'Rejected', 'reject')}>
+              Reject selected
+            </Button>
+          </Inline>
+        )}
         {state.rules.map((r) => (
           <RuleCard key={r.id} rule={r}>
+            {r.status === 'draft' && <Checkbox label="Select" aria-labelledby={`rule-${r.id}`} isChecked={selected.includes(r.id)} isDisabled={!!batch.busy} onChange={() => toggle(r.id)} />}
             {r.status === 'draft' && <DraftActions rule={r} onChanged={load} />}
             {(state.isAdmin || (accountId && r.ownerAccount === accountId)) && <OwnerControl rule={r} onChanged={load} />}
           </RuleCard>
@@ -194,6 +260,7 @@ const App = () => {
       <SectionMessage appearance="information" title="Draft rules from lessons with Rovo">
         <Text>The Preflight Rovo agent drafts rules from Jira incidents and reopened bugs. It needs Rovo enabled on this site.</Text>
       </SectionMessage>
+      {batchMessage}
       {body}
       <BridgeSettings />
     </Stack>
