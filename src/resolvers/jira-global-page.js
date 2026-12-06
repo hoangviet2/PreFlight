@@ -6,18 +6,10 @@ import { kvs } from '@forge/kvs';
 import { randomBytes } from 'node:crypto';
 import { createRule, getRuleById, listRules, updateRule } from '../db/rules.js';
 import { validateRule } from '../checks/validateRule.js';
-import { adminOnly, safe, toCheck } from './shared.js';
+import { adminOnly, approveRule, isJiraAdmin, rejectRule, safe, toCheck, updateCheck } from './shared.js';
 
 const resolver = new Resolver();
 const STATUSES = ['draft', 'approved', 'rejected', 'stale'];
-
-async function draftOrError(id) {
-  if (typeof id !== 'string' || !id) return { error: 'Missing rule id.' };
-  const rule = await getRuleById(id);
-  if (!rule) return { error: 'Rule not found.' };
-  if (rule.status !== 'draft') return { error: 'Only draft rules can be changed.' };
-  return { rule };
-}
 
 resolver.define(
   'listRules',
@@ -50,39 +42,9 @@ resolver.define(
   }),
 );
 
-resolver.define(
-  'updateCheck',
-  safe(async ({ payload }) => {
-    const found = await draftOrError(payload?.id);
-    if (found.error) return found;
-    const { rule } = found;
-    const v = validateRule({ ...payload, title: rule.title, why: rule.why });
-    if (!v.ok) return { errors: v.errors };
-    // ponytail: targets stay as created; only check_json is editable (spec: edit check only).
-    return { rule: await updateRule(rule.id, { check: toCheck(v.rule) }) };
-  }),
-);
-
-resolver.define(
-  'approveRule',
-  safe(async ({ payload, context }) => {
-    const found = await draftOrError(payload?.id);
-    if (found.error) return found;
-    const approvedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
-    return {
-      rule: await updateRule(found.rule.id, { status: 'approved', approvedBy: context.accountId, approvedAt }),
-    };
-  }),
-);
-
-resolver.define(
-  'rejectRule',
-  safe(async ({ payload }) => {
-    const found = await draftOrError(payload?.id);
-    if (found.error) return found;
-    return { rule: await updateRule(found.rule.id, { status: 'rejected' }) };
-  }),
-);
+resolver.define('updateCheck', updateCheck);
+resolver.define('approveRule', approveRule);
+resolver.define('rejectRule', rejectRule);
 
 // Any status: the merge check reads the owner of approved rules. Only the current owner or a Jira admin.
 resolver.define(
@@ -98,16 +60,6 @@ resolver.define(
     return { rule: await updateRule(id, { ownerAccount }) };
   }),
 );
-
-// Bitbucket connection: Jira admins only, checked as the user before anything else.
-async function isJiraAdmin() {
-  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
-  if (!res.ok) return false;
-  return (await res.json()).permissions?.ADMINISTER?.havePermission === true;
-}
-
-const adminOnly = (fn) =>
-  safe(async (req) => ((await isJiraAdmin()) ? fn(req) : { error: 'Only Jira admins can manage the Bitbucket connection.', forbidden: true }));
 
 async function bridgeSettings(regenerate) {
   let secret = regenerate ? null : await kvs.getSecret('bridge-secret');

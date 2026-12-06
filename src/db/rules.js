@@ -94,6 +94,16 @@ export async function listRules({ status } = {}) {
   return rows.map(toRule);
 }
 
+// Drafts the agent sourced from one Jira issue.
+export async function listDraftRulesForIssue(issueKey) {
+  const rows = await query(
+    `SELECT DISTINCT r.* FROM rules r JOIN rule_sources s ON s.rule_id = r.id
+     WHERE r.status = 'draft' AND s.source_type = 'jira' AND s.source_ref = ? ORDER BY r.created_at DESC`,
+    issueKey,
+  );
+  return rows.map(toRule);
+}
+
 export async function updateRule(id, fields) {
   const keys = Object.keys(fields);
   const unknown = keys.filter((k) => !Object.hasOwn(UPDATABLE, k));
@@ -154,6 +164,8 @@ export async function deleteDemoRules() {
     await query(`DELETE FROM ${table} WHERE rule_id IN (SELECT id FROM rules WHERE is_demo = ?)`, true);
   }
   await query('DELETE FROM rules WHERE is_demo = ?', true);
+}
+
 export async function listSourceRefs() {
   const rows = await query('SELECT DISTINCT source_ref FROM rule_sources');
   return rows.map((r) => r.source_ref);
