@@ -53,7 +53,7 @@ const batch = (one) =>
     for (const id of new Set(ids)) {
       let res;
       try {
-        res = await one(id, context.accountId);
+        res = await one(id, context);
       } catch (e) {
         console.error(e);
         res = { error: 'Something went wrong. Try again.' };

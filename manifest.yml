@@ -44,6 +44,17 @@ modules:
     - key: trust-decay-daily
       function: trustDecay
       interval: day
+  graph:connector:
+    - key: preflight-rules-connector
+      name: Preflight rules
+      icons:
+        light: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+        dark: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      objectTypes:
+        - atlassian:document
+      datasource:
+        onConnectionChange:
+          function: onGraphConnectionChange
   sql:
     - key: main
       engine: mysql
@@ -209,6 +220,8 @@ modules:
   function:
     - key: onLifecycle
       handler: index.onLifecycle
+    - key: onGraphConnectionChange
+      handler: index.onGraphConnectionChange
     - key: jobsHandler
       handler: index.jobsHandler
       timeoutSeconds: 900

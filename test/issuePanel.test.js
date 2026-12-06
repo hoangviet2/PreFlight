@@ -17,6 +17,7 @@ vi.mock('../src/db/rules.js', () => ({
   updateRule: vi.fn(async (id, f) => ({ id, ...f })),
 }));
 vi.mock('@forge/api', () => ({ default: {}, route: () => '' }));
+vi.mock('../src/graph/publish.js', () => ({ publishRule: vi.fn(async () => {}) }));
 
 const db = await import('../src/db/rules.js');
 const { handler } = await import('../src/resolvers/jira-issue-panel.js');
@@ -38,6 +39,14 @@ describe('issue panel resolvers', () => {
     const res = await handler.listDraftRules({ context: { accountId: 'ctx-user' } });
     expect(res.error).toBeTruthy();
     expect(db.listDraftRulesForIssue).not.toHaveBeenCalled();
+  });
+
+  test('approveRule still returns the approved rule when publishing throws', async () => {
+    db.getRuleById.mockResolvedValue(draft);
+    const { publishRule } = await import('../src/graph/publish.js');
+    publishRule.mockRejectedValueOnce(new Error('graph down'));
+    const res = await handler.approveRule({ payload: { id: 'r1' }, context });
+    expect(res.rule).toMatchObject({ id: 'r1', status: 'approved' });
   });
 
   test('approveRule records the approver and time', async () => {
