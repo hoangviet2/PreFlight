@@ -262,7 +262,7 @@ permissions:
     - read:page:confluence
     - write:page:confluence
     - delete:page:confluence
-    - write:label:confluence
+    - write:confluence-content
     - search:confluence
 resources:
   - key: agent-prompt
