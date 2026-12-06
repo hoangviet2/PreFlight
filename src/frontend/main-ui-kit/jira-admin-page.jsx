@@ -37,7 +37,7 @@ const Result = ({ result, verb }) => (
     )}
     {result.confluence && (
       <SectionMessage appearance="warning" title="Confluence is not available">
-        <Text>{`Pre-made draft rules were loaded instead of postmortem pages. Reason: ${result.confluence}`}</Text>
+        <Text>{`Pre-made draft rules were loaded because not every postmortem page could be created. Reason: ${result.confluence}`}</Text>
       </SectionMessage>
     )}
     <Items title={verb} items={result.created} />
@@ -114,7 +114,7 @@ const App = () => {
           <Text>Approved rules are not yet searchable in Rovo. Publishing to the Teamwork Graph failed; rules are still enforced from Preflight.</Text>
         </SectionMessage>
       )}
-      <Text>Creates sample Jira issues (label preflight-demo) and draft rules, so you can try Preflight on an empty site.</Text>
+      <Text>Creates sample Jira issues and Confluence postmortem pages (label preflight-demo), plus pre-made draft rules if Confluence is unavailable, so you can try Preflight on an empty site.</Text>
       <Stack space="space.050">
         <Label labelFor="project">Project</Label>
         <Select
@@ -146,7 +146,7 @@ const App = () => {
               <ModalTitle appearance="danger">Remove demo data?</ModalTitle>
             </ModalHeader>
             <ModalBody>
-              <Text>This deletes every issue labeled preflight-demo and every demo rule. It cannot be undone.</Text>
+              <Text>This deletes every issue and Confluence page labeled preflight-demo, and every demo rule. It cannot be undone.</Text>
             </ModalBody>
             <ModalFooter>
               <Button appearance="subtle" onClick={() => setConfirming(false)}>Cancel</Button>
