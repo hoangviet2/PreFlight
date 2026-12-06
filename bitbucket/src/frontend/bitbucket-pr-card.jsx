@@ -3,6 +3,8 @@ import ForgeReconciler, { Inline, Lozenge, SectionMessage, Spinner, Stack, Text 
 import { invoke } from '@forge/bridge';
 import { RuleCard } from '../../../src/shared/RuleCard.jsx';
 
+const MERGE_CHECK_HINT = 'To block merges on failing rules, turn on the Preflight merge check. Steps are on the Preflight settings page under Workspace settings.';
+
 const OUTCOME = { PASS: 'success', FAIL: 'removed', WARN: 'moved', ERROR: 'default' };
 
 const App = () => {
@@ -31,6 +33,7 @@ const App = () => {
       <Stack space="space.100">
         {stale}
         <Text>No Preflight rules apply to the files in this PR</Text>
+        <Text>{MERGE_CHECK_HINT}</Text>
       </Stack>
     );
   }
@@ -50,6 +53,7 @@ const App = () => {
           </Inline>
         </RuleCard>
       ))}
+      <Text>{MERGE_CHECK_HINT}</Text>
     </Stack>
   );
 };

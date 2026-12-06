@@ -16,3 +16,10 @@ test('RuleCard without related work renders the same as before', () => {
   expect(JSON.stringify(RuleCard({ rule, related: [] }))).toBe(base);
   expect(JSON.stringify(RuleCard({ rule, related: [{ key: 'PR', summary: 'Fix', url: 'https://x' }] }))).toContain('Related work');
 });
+
+test('RuleCard shows near misses, — while unknown, and no row when not passed', () => {
+  const rule = { code: 'PF-1', title: 'T', status: 'draft' };
+  expect(JSON.stringify(RuleCard({ rule, nearMisses: 3 }))).toMatch(/"Near misses".*"3"/);
+  expect(JSON.stringify(RuleCard({ rule, nearMisses: null }))).toMatch(/"Near misses".*"—"/);
+  expect(JSON.stringify(RuleCard({ rule }))).not.toContain('Near misses');
+});
