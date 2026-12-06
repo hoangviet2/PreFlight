@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import api, { route } from '@forge/api';
-import { createRule, getRuleByCode, getRuleById, listSourceRefs } from '../db/rules.js';
+import { addRuleEvent, createRule, getRuleByCode, getRuleById, listSourceRefs } from '../db/rules.js';
 import { validateRule } from '../checks/validateRule.js';
 
+const RULE_CODE = /^PF-[A-Z0-9-]{1,40}$/i;
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 const MAX_TEXT = 20000;
 // Tried in order: sites without an Incident type or Reopened status reject the earlier queries with 400.
@@ -103,7 +104,7 @@ export const createDraftRule = async (payload) => {
 export const explainRule = async (payload) => {
   const code = payload?.ruleCode?.trim?.() ?? '';
   try {
-    const found = /^PF-[A-Z0-9-]{1,40}$/i.test(code) ? await getRuleByCode(code) : null;
+    const found = RULE_CODE.test(code) ? await getRuleByCode(code) : null;
     const rule = found && (await getRuleById(found.id));
     if (!rule) return { error: `No rule with code ${code || '(empty)'}.` };
     const c = rule.check ?? {};
@@ -120,5 +121,53 @@ export const explainRule = async (payload) => {
   } catch (err) {
     console.error('explainRule failed', err);
     return { error: 'Preflight rules are unavailable right now. Try again later.' };
+  }
+};
+
+const text = (v, max) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
+
+export const proposeRule = async (payload) => {
+  const p = payload ?? {};
+  const sourceRef = text(p.sourceRef, 200);
+  const errors = sourceRef ? [] : [{ field: 'sourceRef', message: 'sourceRef: must be 1 to 200 characters' }];
+  const v = validateRule({ title: p.title, why: p.why, paths: list(p.paths), mustContain: [], mustNotContain: [], action: 'warn' });
+  if (!v.ok) errors.push(...v.errors);
+  if (errors.length) return { errors, message: `Rule not saved. ${errors.map((e) => e.message).join('; ')}.` };
+  const r = v.rule;
+  try {
+    const rule = await createRule({
+      code: `PF-${randomBytes(3).toString('hex').toUpperCase()}`,
+      title: r.title,
+      why: r.why,
+      ownerAccount: null,
+      status: 'draft',
+      check: { files: r.paths, must_contain: r.mustContain, must_not_contain: r.mustNotContain, action: r.action },
+      targets: r.paths.map((pathGlob) => ({ pathGlob })),
+      sources: [{ sourceType: 'ai_proposal', sourceRef }],
+      createdBy: 'agent',
+    });
+    return { rule: { code: rule.code, title: rule.title, status: rule.status } };
+  } catch (err) {
+    console.error('proposeRule failed', err);
+    return { error: 'Could not save the proposed rule right now. Try again later.' };
+  }
+};
+
+export const reportNearMiss = async (payload) => {
+  const p = payload ?? {};
+  const code = p.ruleCode?.trim?.() ?? '';
+  if (!RULE_CODE.test(code)) return { error: 'ruleCode must be a Preflight rule code like PF-1A2B3C.' };
+  const summary = text(p.summary, 2000);
+  if (!summary) return { error: 'summary must be 1 to 2000 characters.' };
+  const ref = text(p.ref, 200);
+  if (!ref) return { error: 'ref must be 1 to 200 characters.' };
+  try {
+    const rule = await getRuleByCode(code);
+    if (!rule) return { error: `No rule with code ${code}.` };
+    await addRuleEvent({ ruleId: rule.id, type: 'near_miss', actorType: 'ai', detail: summary, ref });
+    return { ok: true, message: `Near miss logged for ${rule.code ?? code}.` };
+  } catch (err) {
+    console.error('reportNearMiss failed', err);
+    return { error: 'Could not log the near miss right now. Try again later.' };
   }
 };
