@@ -31,6 +31,7 @@ const App = () => {
       <Stack space="space.100">
         {stale}
         <Text>No Preflight rules apply to the files in this PR</Text>
+        <Text>To block merges on failing rules, turn on the Preflight merge check. Steps are on the Preflight settings page in Repository/Workspace settings.</Text>
       </Stack>
     );
   }
@@ -50,6 +51,7 @@ const App = () => {
           </Inline>
         </RuleCard>
       ))}
+      <Text>To block merges on failing rules, turn on the Preflight merge check. Steps are on the Preflight settings page in Repository/Workspace settings.</Text>
     </Stack>
   );
 };
