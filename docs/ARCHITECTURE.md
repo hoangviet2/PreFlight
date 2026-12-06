@@ -187,7 +187,11 @@ Agent prompt essentials (in `src/agent/prompt.txt`):
 ## 7. Teamwork Graph
 
 - **Read (P0, built):** `getRelatedWork` in `src/resolvers/jira-global-page.js` calls `api.asUser().requestTeamworkGraph` with the curated query `jiraWorkItemLinkedExternalPullRequests` (https://developer.atlassian.com/platform/teamwork-graph/curated-queries/; raw `cypherQuery` is unavailable to new apps) for each rule's Jira source issues, and the global page shows the PRs as "Related work" on rule cards. Issue ARIs are passed only as variables; 5 s timeout; failure shows nothing.
-- **Write (P1):** publish approved rules so Rovo Search/Chat can find them. Plan: `graph:connector` module + `@forge/teamwork-graph` SDK, object type `atlassian:document` (example id in https://developer.atlassian.com/platform/forge/manifest-reference/modules/teamwork-graph-connector/; object type reference name `ExternalDocument`, https://developer.atlassian.com/platform/teamwork-graph/api-reference/object-types/ExternalDocument/, unresolved). Connectors can ingest documents (https://developer.atlassian.com/platform/teamwork-graph/connector-reference/overview/). VERIFY on the live spike (RISK_CHECKS step 2), the docs don't answer these: whether a connector can describe our own app's data, and whether `graph:connector` needs an EAP.
+- **Read (P0):** `api.asUser().requestTeamworkGraph(gql)` from backend functions to enrich rule cards (related work items, owner). GraphQL API, Preview.
+- **Write (P1), built, live push VERIFY:** `graph:connector` `preflight-rules-connector` (root manifest), object type `atlassian:document`, SDK `@forge/teamwork-graph` (`graph.setObjects`). `approveRule` and batch `approveRules` (via `approveOne` in `src/resolvers/shared.js`) call `publishRule` (`src/graph/publish.js`) after the rule is approved: one document per rule, id `preflight-rule-<id>` (upsert on every publish), title, plain-text check + why, owner account id, URL to the global page. `setObjects` needs a `connectionId`; `onGraphConnectionChange` (the connector's `datasource.onConnectionChange`) saves it in KVS `graph-connection-id` (event shape VERIFY). A failure is logged, saved as `{ message, at }` in KVS `graph-publish-error`, and approval still succeeds; the next successful publish deletes the key.
+  - **Scopes:** none new. `forge lint` asks for no scope for `graph:connector` / `setObjects`; KVS uses the existing `storage:app`. VERIFY on a live site that ingestion needs no extra scope.
+  - **Visibility:** documents use principal `ATLASSIAN_WORKSPACE` (site-wide), matching the global page where every Jira user can read approved rules.
+  - Not verified on a live site yet. Out of scope: retries, backfill, deletes on retire/edit.
 - **Decision:** read go; write pending the live spike. **Fallback:** if write isn't working by end of day 2, skip it, keep read, rules stay in Forge SQL, and the TWG bonus write-up explains what's read and why.
 - Slack context is read **by Rovo** (Atlassian's Slack connector) — the app doesn't call Slack.
 
@@ -234,7 +238,7 @@ Bridge config: the main path is per install. Jira: `getBridgeSettings` / `regene
 | Rovo off | Library + manual rule creation + PR checks still work; agent features show an explanation |
 | External MCP not enabled | Admin page shows exact enable steps; rules still available to Rovo agents in Studio |
 | TWG read unavailable | Rule cards show no "Related work" field; `getRelatedWork` logs a warning and returns `{ related: {} }` |
-| TWG write unavailable | Rules stored in Forge SQL only; banner in admin page |
+| TWG write unavailable | Rules stored in Forge SQL only; admin page shows the warning banner "Approved rules are not yet searchable in Rovo…" while `graph-publish-error` is saved |
 | Slack not connected | No Slack features; nothing breaks |
 
 ## 11. Testing
