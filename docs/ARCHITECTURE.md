@@ -186,8 +186,9 @@ Agent prompt essentials (in `src/agent/prompt.txt`):
 
 ## 7. Teamwork Graph
 
-- **Read (P0):** `api.asUser().requestTeamworkGraph(gql)` from backend functions to enrich rule cards (related work items, owner). GraphQL API, Preview.
-- **Write (P1):** publish approved rules so Rovo Search/Chat can find them. Plan: `graph:connector` module + `@forge/teamwork-graph` SDK, object type `atlassian:document` (VERIFY: connectors can ingest documents (https://developer.atlassian.com/platform/teamwork-graph/connector-reference/overview/) but the docs search did not return the exact object type id; whether a connector can describe our own app's data is a live-site spike, RISK_CHECKS step 2). If not feasible by end of day 2: skip write, keep read, and explain in the TWG bonus write-up.
+- **Read (P0):** `api.asUser().requestTeamworkGraph(gql)` from backend functions to enrich rule cards (related work items, owner). GraphQL API, Preview. Scopes: one `read:graph:<object>:<product>` per object queried; the docs name no separate base scope (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/; from docs, not run on a site).
+- **Write (P1):** publish approved rules so Rovo Search/Chat can find them. Plan: `graph:connector` module + `@forge/teamwork-graph` SDK, object type `atlassian:document` (example id in https://developer.atlassian.com/platform/forge/manifest-reference/modules/teamwork-graph-connector/; object type reference name `ExternalDocument`, https://developer.atlassian.com/platform/teamwork-graph/api-reference/object-types/ExternalDocument/, unresolved). Connectors can ingest documents (https://developer.atlassian.com/platform/teamwork-graph/connector-reference/overview/). VERIFY on the live spike (RISK_CHECKS step 2), the docs don't answer these: whether a connector can describe our own app's data, and whether `graph:connector` needs an EAP.
+- **Decision:** read go; write pending the live spike. **Fallback:** if write isn't working by end of day 2, skip it, keep read, rules stay in Forge SQL, and the TWG bonus write-up explains what's read and why.
 - Slack context is read **by Rovo** (Atlassian's Slack connector) — the app doesn't call Slack.
 
 ## 8. Events / triggers
@@ -209,7 +210,7 @@ Jira app (root `manifest.yml`):
 - Jira: `read:jira-work`, `write:jira-work`, `read:jira-user`
 - Declared now: `read:jira-work` (the bridge settings resolver calls `GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the user, so only Jira admins see the URL and secret; `forge lint` names this scope; the demo-data admin page also uses it for project search and JQL search), `write:jira-work` (demo-data admin page creates and deletes the `preflight-demo` issues as the user via `POST`/`DELETE /rest/api/3/issue`), `storage:app` (`@forge/kvs` `setSecret` stores the per-install bridge secret)
 - Confluence: `read:page:confluence`, `write:page:confluence` (seeder), `search:confluence`
-- Teamwork Graph: granular `read:graph:<object>:<product>` scopes for each object queried, e.g. `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
+- Teamwork Graph: one granular `read:graph:<object>:<product>` scope per object queried: `read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`; no separate base scope named in the docs; calls always run as the user (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)
 - `read:jira-work` also covers the agent's lesson actions (`list-lesson-sources` JQL search and `read-lesson-source` issue read, both `asUser`).
 - `write:jira-work` also covers the "Draft a rule?" comment the issue-updated listener posts `asApp` (`POST /rest/api/3/issue/{key}/comment`). No new scope.
 - `rovo:mcp` spike (`get-rules` returning a fixed rule): no extra scope; the handler calls no Atlassian API.
