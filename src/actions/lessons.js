@@ -5,6 +5,8 @@ import { validateRule } from '../checks/validateRule.js';
 
 const RULE_CODE = /^PF-[A-Z0-9-]{1,40}$/i;
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
+const PAGE_REF = /^confluence:(\d+)$/;
+const ANY_KEY = /[A-Z][A-Z0-9_]+-\d+/;
 const MAX_TEXT = 20000;
 // Tried in order: sites without an Incident type or Reopened status reject the earlier queries with 400.
 const LESSON_JQL = [
@@ -23,6 +25,47 @@ function adfText(node) {
   return ['paragraph', 'heading', 'listItem', 'codeBlock', 'blockquote', 'rule'].includes(node.type) ? `${inner}\n` : inner;
 }
 
+const htmlText = (html = '') =>
+  html
+    .replace(/<\/(p|h\d|li|tr|pre|blockquote)>|<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+const linkedIssue = (text) => text.match(ANY_KEY)?.[0] ?? null;
+
+async function postmortemSources(since, drafted) {
+  try {
+    const cql = `type = page AND label = "postmortem"${since ? ` AND lastmodified >= "${since}"` : ''} ORDER BY lastmodified DESC`;
+    const res = await api.asUser().requestConfluence(route`/wiki/rest/api/content/search?cql=${cql}&limit=20&expand=body.storage`);
+    if (!res.ok) throw new Error(`Confluence search failed (${res.status})`);
+    const { results = [] } = await res.json();
+    return results
+      .map((p) => ({ sourceRef: `confluence:${p.id}`, summary: p.title ?? '', linkedIssue: linkedIssue(htmlText(p.body?.storage?.value)) }))
+      .filter((p) => !drafted.has(p.linkedIssue));
+  } catch (err) {
+    console.error('listLessonSources Confluence search failed', err);
+    return [];
+  }
+}
+
+async function readPage(ref, id) {
+  try {
+    const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${id}?body-format=storage`);
+    if (res.status === 404 || res.status === 403) return { error: `Page ${ref} was not found or you cannot see it.` };
+    if (!res.ok) return { error: `Could not read ${ref} (${res.status}).` };
+    const page = await res.json();
+    const text = htmlText(page.body?.storage?.value);
+    return { sourceRef: ref, summary: page.title ?? '', text: text.trim().slice(0, MAX_TEXT), linkedIssue: linkedIssue(text) };
+  } catch (err) {
+    console.error('readLessonSource failed', err);
+    return { error: `Could not read ${ref} right now. Try again later.` };
+  }
+}
+
 export const listLessonSources = async (payload) => {
   const since = payload?.since?.trim?.() ?? '';
   if (since && (!/^\d{4}-\d{2}-\d{2}$/.test(since) || Number.isNaN(Date.parse(since)))) {
@@ -39,7 +82,8 @@ export const listLessonSources = async (payload) => {
     const { issues = [] } = await res.json();
     const drafted = new Set(await listSourceRefs());
     const sources = issues.filter((i) => !drafted.has(i.key)).map((i) => ({ sourceRef: i.key, summary: i.fields?.summary ?? '' }));
-    return sources.length ? { sources } : { sources: [], message: 'No new lessons: every incident or reopened bug already has a rule.' };
+    sources.push(...(await postmortemSources(since, drafted)));
+    return sources.length ? { sources } : { sources: [], message: 'No new lessons: every incident, reopened bug or postmortem already has a rule.' };
   } catch (err) {
     console.error('listLessonSources failed', err);
     return { error: 'Could not search Jira right now. Try again later.' };
@@ -48,7 +92,9 @@ export const listLessonSources = async (payload) => {
 
 export const readLessonSource = async (payload) => {
   const key = payload?.sourceRef?.trim?.() ?? '';
-  if (!ISSUE_KEY.test(key)) return { error: 'sourceRef must be a Jira issue key like OPS-12.' };
+  const page = key.match(PAGE_REF);
+  if (page) return readPage(key, page[1]);
+  if (!ISSUE_KEY.test(key)) return { error: 'sourceRef must be a Jira issue key like OPS-12 or a page ref like confluence:123.' };
   try {
     const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary,description`);
     if (res.status === 404 || res.status === 403) return { error: `Issue ${key} was not found or you cannot see it.` };

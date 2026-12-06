@@ -4,8 +4,9 @@ const db = vi.hoisted(() => ({
   createRule: vi.fn(), updateRule: vi.fn(), getRuleByCode: vi.fn(), getRuleById: vi.fn(), listRules: vi.fn(), listSourceRefs: vi.fn(), addRuleEvent: vi.fn(),
 }));
 const requestJira = vi.hoisted(() => vi.fn());
+const requestConfluence = vi.hoisted(() => vi.fn());
 vi.mock('../src/db/rules.js', () => db);
-vi.mock('@forge/api', () => ({ default: { asUser: () => ({ requestJira }) }, route: (s, ...v) => s.reduce((a, p, i) => a + p + (v[i] ?? ''), '') }));
+vi.mock('@forge/api', () => ({ default: { asUser: () => ({ requestJira, requestConfluence }) }, route: (s, ...v) => s.reduce((a, p, i) => a + p + (v[i] ?? ''), '') }));
 
 const { createDraftRule, readLessonSource, explainRule, listLessonSources, proposeRule, reportNearMiss } = await import('../src/index.js');
 
@@ -16,6 +17,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   Object.values(db).forEach((f) => f.mockReset());
   requestJira.mockReset();
+  requestConfluence.mockReset();
   db.createRule.mockImplementation(async (r) => ({ ...r, id: 'x' }));
 });
 
@@ -115,4 +117,33 @@ test('report-near-miss returns error when addRuleEvent rejects', async () => {
   db.getRuleByCode.mockResolvedValue({ id: 'r1', code: 'PF-ABC123' });
   db.addRuleEvent.mockRejectedValue(new Error('db down'));
   expect((await reportNearMiss(miss)).error).toMatch(/Could not log/);
+});
+
+const page = (id, title, key) => ({ id, title, body: { storage: { value: `<p>Linked issue: <a href="/browse/${key}">${key}</a></p><p>Lesson &amp; more</p>` } } });
+
+test('list-lesson-sources adds postmortem pages and skips ones whose issue is drafted', async () => {
+  requestJira.mockResolvedValue(jira(200, { issues: [{ key: 'OPS-2', fields: { summary: 'b' } }] }));
+  requestConfluence.mockResolvedValue(jira(200, { results: [page('5', 'PM one', 'OPS-1'), page('6', 'PM two', 'OPS-3')] }));
+  db.listSourceRefs.mockResolvedValue(['OPS-1']);
+  expect(await listLessonSources({ since: '2026-12-01' })).toEqual({
+    sources: [{ sourceRef: 'OPS-2', summary: 'b' }, { sourceRef: 'confluence:6', summary: 'PM two', linkedIssue: 'OPS-3' }],
+  });
+  expect(decodeURIComponent(requestConfluence.mock.calls[0][0])).toContain('label = "postmortem" AND lastmodified >= "2026-12-01"');
+});
+
+test('list-lesson-sources returns Jira sources when Confluence throws', async () => {
+  requestJira.mockResolvedValue(jira(200, { issues: [{ key: 'OPS-2', fields: { summary: 'b' } }] }));
+  requestConfluence.mockRejectedValue(new Error('scope'));
+  db.listSourceRefs.mockResolvedValue([]);
+  expect(await listLessonSources({})).toEqual({ sources: [{ sourceRef: 'OPS-2', summary: 'b' }] });
+});
+
+test('read-lesson-source reads a page as plain text and rejects bad refs', async () => {
+  requestConfluence.mockResolvedValue(jira(200, page('123', 'PM', 'OPS-1')));
+  expect(await readLessonSource({ sourceRef: 'confluence:123' })).toEqual({ sourceRef: 'confluence:123', summary: 'PM', text: 'Linked issue: OPS-1\nLesson & more', linkedIssue: 'OPS-1' });
+  requestConfluence.mockResolvedValue(jira(200, { title: 'big', body: { storage: { value: `<p>${'x'.repeat(30000)}</p>` } } }));
+  expect((await readLessonSource({ sourceRef: 'confluence:1' })).text).toHaveLength(20000);
+  requestConfluence.mockResolvedValue(jira(404));
+  expect((await readLessonSource({ sourceRef: 'confluence:9' })).error).toMatch(/not found/);
+  expect((await readLessonSource({ sourceRef: 'bad' })).error).toMatch(/OPS-12.*confluence:123/);
 });

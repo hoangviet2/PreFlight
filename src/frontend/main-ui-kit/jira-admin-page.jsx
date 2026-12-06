@@ -19,7 +19,8 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
-const itemLabel = (i) => `${i.kind === 'issue' ? 'Issue' : 'Rule'} ${i.key ?? i.code}`;
+const KINDS = { issue: 'Issue', page: 'Page', rule: 'Rule' };
+const itemLabel = (i) => `${KINDS[i.kind]} ${i.key ?? i.code}${i.note ? ` (${i.note})` : ''}`;
 
 const Items = ({ title, items }) =>
   items?.length ? (
@@ -33,6 +34,11 @@ const Result = ({ result, verb }) => (
   <Stack space="space.100">
     {!result.created?.length && !result.skipped?.length && !result.failed?.length && (
       <SectionMessage title={verb === 'Removed' ? 'Nothing to remove' : 'Nothing to add'} />
+    )}
+    {result.confluence && (
+      <SectionMessage appearance="warning" title="Confluence is not available">
+        <Text>{`Pre-made draft rules were loaded instead of postmortem pages. Reason: ${result.confluence}`}</Text>
+      </SectionMessage>
     )}
     <Items title={verb} items={result.created} />
     <Items title="Already there (skipped)" items={result.skipped} />

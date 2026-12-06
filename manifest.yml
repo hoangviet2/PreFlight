@@ -95,24 +95,24 @@ modules:
       name: List lesson sources
       function: listLessonSources
       actionVerb: GET
-      description: Lists Jira incidents and reopened bugs that have no Preflight rule yet.
+      description: Lists Jira incidents, reopened bugs and Confluence postmortem pages that have no Preflight rule yet. Pages come with their linked Jira issue key.
       inputs:
         since:
           title: Since
           type: string
           required: false
-          description: Only issues updated on or after this date (YYYY-MM-DD)
+          description: Only issues and pages updated on or after this date (YYYY-MM-DD)
     - key: read-lesson-source
       name: Read lesson source
       function: readLessonSource
       actionVerb: GET
-      description: Returns the summary and description text of a Jira issue so the agent can draft a rule from it.
+      description: Returns the text of a Jira issue or a Confluence postmortem page (with its linked Jira issue key) so the agent can draft a rule from it.
       inputs:
         sourceRef:
           title: Source
           type: string
           required: true
-          description: Jira issue key, e.g. OPS-12
+          description: Jira issue key, e.g. OPS-12, or Confluence page ref, e.g. confluence:123
     - key: create-draft-rule
       name: Create draft rule
       function: createDraftRule
@@ -258,6 +258,12 @@ permissions:
     - storage:app
     - read:graph:issue:jira
     - read:graph:pull-request:external
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
+    - delete:page:confluence
+    - write:label:confluence
+    - search:confluence
 resources:
   - key: agent-prompt
     path: src/agent
