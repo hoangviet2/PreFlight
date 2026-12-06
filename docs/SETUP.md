@@ -80,6 +80,7 @@ Our team's dev site is already provisioned; only provision a new one if you need
 - [ ] In your Bitbucket workspace, create a repo **payments-service** and push the sample files from `docs/DEMO_DATA.md` (section "Sample repo").
 - [ ] Connect the Bitbucket workspace to your Jira site (Jira → Project settings → Toolchain / Development tools → Bitbucket).
 - [ ] Later, when the app is installed in the workspace: **Workspace settings → Custom merge checks → enable** the Preflight check. (The `bitbucket:mergeCheck` module requires a workspace admin to enable custom merge checks before they can be configured.)
+- [ ] Then in each repo: **Repository settings → Merge checks → enable "Preflight rules"** for the target branch (e.g. `main`). The Preflight Bitbucket settings page shows these steps too.
 
 ---
 
