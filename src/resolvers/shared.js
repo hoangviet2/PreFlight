@@ -13,7 +13,7 @@ export const safe = (fn) => async (req) => {
 };
 
 // Jira admins only, checked as the user before anything else.
-async function isJiraAdmin() {
+export async function isJiraAdmin() {
   const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
   if (!res.ok) return false;
   return (await res.json()).permissions?.ADMINISTER?.havePermission === true;

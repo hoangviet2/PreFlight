@@ -154,6 +154,8 @@ export async function deleteDemoRules() {
     await query(`DELETE FROM ${table} WHERE rule_id IN (SELECT id FROM rules WHERE is_demo = ?)`, true);
   }
   await query('DELETE FROM rules WHERE is_demo = ?', true);
+}
+
 export async function listSourceRefs() {
   const rows = await query('SELECT DISTINCT source_ref FROM rule_sources');
   return rows.map((r) => r.source_ref);
