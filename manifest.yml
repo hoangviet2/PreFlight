@@ -36,6 +36,10 @@ modules:
       function: rulesWebtrigger
       response:
         type: dynamic
+  scheduledTrigger:
+    - key: trust-decay-daily
+      function: trustDecay
+      interval: day
   sql:
     - key: main
       engine: mysql
@@ -167,6 +171,8 @@ modules:
       handler: index.explainRule
     - key: rulesWebtrigger
       handler: index.rulesWebtrigger
+    - key: trustDecay
+      handler: index.trustDecay
     - key: resolver
       handler: jira-global-page.handler
     - key: resolver-2

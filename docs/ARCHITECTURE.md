@@ -114,6 +114,8 @@ CREATE TABLE IF NOT EXISTS lesson_sources (
 
 Migrations: queue DDL with `migrationRunner` (from `@forge/sql`), run from an async event consumer on install/upgrade (up to 15 min runtime), wrap in retry with a 60 s timeout, keep DDL idempotent.
 
+`rule_events` also holds `trust_decay` markers (`actor_type` `system`, `ref` = the counted `acknowledged` event id) written by the daily trust job so each event lowers trust once.
+
 Code: DDL in `src/db/schema.js`, `runMigrations` in `src/db/migrations.js`, rule/event helpers in `src/db/rules.js`. Trigger `lifecycle-migrate` (`avi:forge:installed:app`, `avi:forge:upgraded:app`, function `onLifecycle`) pushes `{ type: 'migrate' }` to queue `preflight-jobs`; consumer `jobs-consumer` (function `jobsHandler`) runs the migrations. Confirmed by `forge lint`.
 
 Global page "Preflight rules" (`jira:globalPage`, resolver `src/resolvers/jira-global-page.js`): `listRules`, `createRule`, `updateCheck`, `approveRule`, `rejectRule`. All go through `src/db/` (parameterized SQL) and `validateRule`; approver is `context.accountId`, never the payload; only drafts can be changed. Forge SQL is app-scoped, so no extra scope is needed. UI uses the shared `src/shared/RuleCard.jsx`.
@@ -195,6 +197,7 @@ Agent prompt essentials (in `src/agent/prompt.txt`):
 | Jira | `avi:jira:updated:issue` (https://developer.atlassian.com/platform/forge/events-reference/jira/) (status → Reopened, or incident resolved) | `onIssueUpdated` → lesson_sources |
 | Confluence | `avi:confluence:created:page` (https://developer.atlassian.com/platform/forge/events-reference/confluence/) (label `postmortem`) | `onPageCreated` → lesson_sources |
 | Bitbucket | `avi:bitbucket:fulfilled:pullrequest` (PR merged; filter title starting "Revert"; needs `read:pullrequest:bitbucket`, https://developer.atlassian.com/platform/forge/events-reference/bitbucket/) | `onPullRequestFulfilled` → lesson_sources |
+| Forge | `scheduledTrigger` `trust-decay-daily` (`interval: day`) | `trustDecay` (`src/triggers/trustDecay.js`): each new `acknowledged` event lowers an approved rule's trust by 0.05; below 0.3 → `stale` |
 | Bitbucket merge check | triggers `on-merge`, `on-reviewer-status-changed` (`on-code-pushed` also exists, unused) (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Triggers") | `merge-check.run` |
 
 Heavy work (history scan, many files) goes to a **Queue → consumer**, never inside a UI resolver.
