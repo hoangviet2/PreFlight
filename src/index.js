@@ -41,3 +41,4 @@ export { getRules } from './actions/getRules.js';
 export { rulesWebtrigger } from './bridge/webtrigger.js';
 export { listLessonSources, readLessonSource, createDraftRule, explainRule, proposeRule, reportNearMiss } from './actions/lessons.js';
 export { trustDecay } from './triggers/trustDecay.js';
+export { onConnectionChange as onGraphConnectionChange } from './graph/publish.js';

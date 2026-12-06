@@ -1,6 +1,13 @@
 import api, { route } from '@forge/api';
 import { getRuleById, updateRule } from '../db/rules.js';
 import { validateRule } from '../checks/validateRule.js';
+import { publishRule } from '../graph/publish.js';
+
+// Global page URL, from the module's localId: ari:cloud:ecosystem::extension/<appId>/<envId>/static/<key>.
+export function rulesPageUrl(context) {
+  const m = /extension\/([^/]+)\/([^/]+)\//.exec(context?.localId ?? '');
+  return m ? `/jira/apps/${m[1]}/${m[2]}` : undefined;
+}
 
 export const toCheck = (r) => ({ files: r.paths, must_contain: r.mustContain, must_not_contain: r.mustNotContain, action: r.action });
 
@@ -43,11 +50,14 @@ export const updateCheck = safe(async ({ payload }) => {
   return { rule: await updateRule(rule.id, { check: toCheck(v.rule) }) };
 });
 
-export async function approveOne(id, accountId) {
+export async function approveOne(id, context) {
   const found = await draftOrError(id);
   if (found.error) return found;
   const approvedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
-  return { rule: await updateRule(found.rule.id, { status: 'approved', approvedBy: accountId, approvedAt }) };
+  const rule = await updateRule(found.rule.id, { status: 'approved', approvedBy: context.accountId, approvedAt });
+  const path = rulesPageUrl(context);
+  await publishRule(rule, path && `${context.siteUrl ?? ''}${path}`).catch(console.error);
+  return { rule };
 }
 
 export async function rejectOne(id) {
@@ -56,5 +66,5 @@ export async function rejectOne(id) {
   return { rule: await updateRule(found.rule.id, { status: 'rejected' }) };
 }
 
-export const approveRule = safe(({ payload, context }) => approveOne(payload?.id, context.accountId));
+export const approveRule = safe(({ payload, context }) => approveOne(payload?.id, context));
 export const rejectRule = safe(({ payload }) => rejectOne(payload?.id));

@@ -5,19 +5,14 @@ import api, { route } from '@forge/api';
 import { createRule, deleteDemoRules, getRuleByCode, listRules } from '../db/rules.js';
 import { validateRule } from '../checks/validateRule.js';
 import { DEMO_ISSUES, DEMO_LABEL, DEMO_RULES } from '../seed/demoData.js';
-import { adminOnly, toCheck } from './shared.js';
+import { getPublishError } from '../graph/publish.js';
+import { adminOnly, rulesPageUrl, toCheck } from './shared.js';
 
 const resolver = new Resolver();
 const ADMINS = 'Jira admins only.';
 const jira = (path, init) => api.asUser().requestJira(path, init);
 const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const issueUrl = (key) => `/browse/${key}`;
-
-// Global page URL, from the module's localId: ari:cloud:ecosystem::extension/<appId>/<envId>/static/<key>.
-function rulesPageUrl(context) {
-  const m = /extension\/([^/]+)\/([^/]+)\//.exec(context?.localId ?? '');
-  return m ? `/jira/apps/${m[1]}/${m[2]}` : undefined;
-}
 
 async function ok(res) {
   if (res.ok) return res.status === 204 ? null : res.json();
@@ -121,5 +116,7 @@ resolver.define(
     return out;
   }, ADMINS),
 );
+
+resolver.define('getGraphStatus', adminOnly(async () => ({ failure: await getPublishError() }), ADMINS));
 
 export const handler = resolver.getDefinitions();
