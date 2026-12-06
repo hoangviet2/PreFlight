@@ -30,7 +30,7 @@ Manual "Make this a rule" ────┘                                      �
 | Library, batch approval, near-miss counter | `jira:globalPage` (UI Kit) | Jira | standard |
 | Seeder + settings | `jira:adminPage` (UI Kit) | Jira | standard |
 | PR card | `bitbucket:repoPullRequestCard` (UI Kit) | Bitbucket | confirmed module name |
-| Merge check | `bitbucket:mergeCheck` | Bitbucket | confirmed; requires `read:pullrequest:bitbucket`; workspace admin must enable custom merge checks |
+| Merge check | `bitbucket:mergeCheck` | Bitbucket | confirmed; requires `read:pullrequest:bitbucket`; workspace admin must enable custom merge checks; the app can't enable the check itself, so the Bitbucket settings page shows the steps |
 | Lesson listeners | `trigger` | Jira / Confluence / Bitbucket | confirmed, see section 8 |
 | Background jobs | `consumer` + `@forge/events` Queue; `scheduledTrigger` | platform | standard |
 | Storage | `sql` (Forge SQL) | platform | standard; migrations via `migrationRunner` |
