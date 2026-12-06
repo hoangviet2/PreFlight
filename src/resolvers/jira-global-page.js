@@ -6,7 +6,7 @@ import { kvs } from '@forge/kvs';
 import { randomBytes } from 'node:crypto';
 import { createRule, getRuleById, listRules, updateRule } from '../db/rules.js';
 import { validateRule } from '../checks/validateRule.js';
-import { adminOnly, approveRule, isJiraAdmin, rejectRule, safe, toCheck, updateCheck } from './shared.js';
+import { adminOnly, approveOne, approveRule, isJiraAdmin, rejectOne, rejectRule, safe, toCheck, updateCheck } from './shared.js';
 
 const resolver = new Resolver();
 const STATUSES = ['draft', 'approved', 'rejected', 'stale'];
@@ -42,6 +42,30 @@ resolver.define(
   }),
 );
 
+// Up to 50 drafts, one at a time; a failed rule never stops the rest.
+const batch = (one) =>
+  safe(async ({ payload, context }) => {
+    const ids = payload?.ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 50 || ids.some((id) => typeof id !== 'string' || !id))
+      return { error: 'Pick between 1 and 50 draft rules.' };
+    const succeeded = [];
+    const failed = [];
+    for (const id of new Set(ids)) {
+      let res;
+      try {
+        res = await one(id, context.accountId);
+      } catch (e) {
+        console.error(e);
+        res = { error: 'Something went wrong. Try again.' };
+      }
+      if (res.error) failed.push({ id, error: res.error });
+      else succeeded.push(id);
+    }
+    return { succeeded, failed };
+  });
+
+resolver.define('approveRules', batch(approveOne));
+resolver.define('rejectRules', batch(rejectOne));
 resolver.define('updateCheck', updateCheck);
 resolver.define('approveRule', approveRule);
 resolver.define('rejectRule', rejectRule);

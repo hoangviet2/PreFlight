@@ -43,17 +43,18 @@ export const updateCheck = safe(async ({ payload }) => {
   return { rule: await updateRule(rule.id, { check: toCheck(v.rule) }) };
 });
 
-export const approveRule = safe(async ({ payload, context }) => {
-  const found = await draftOrError(payload?.id);
+export async function approveOne(id, accountId) {
+  const found = await draftOrError(id);
   if (found.error) return found;
   const approvedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
-  return {
-    rule: await updateRule(found.rule.id, { status: 'approved', approvedBy: context.accountId, approvedAt }),
-  };
-});
+  return { rule: await updateRule(found.rule.id, { status: 'approved', approvedBy: accountId, approvedAt }) };
+}
 
-export const rejectRule = safe(async ({ payload }) => {
-  const found = await draftOrError(payload?.id);
+export async function rejectOne(id) {
+  const found = await draftOrError(id);
   if (found.error) return found;
   return { rule: await updateRule(found.rule.id, { status: 'rejected' }) };
-});
+}
+
+export const approveRule = safe(({ payload, context }) => approveOne(payload?.id, context.accountId));
+export const rejectRule = safe(({ payload }) => rejectOne(payload?.id));

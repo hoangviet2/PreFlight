@@ -39,7 +39,7 @@ export const RuleCard = ({ rule, children }) => {
     <Box xcss={cardStyle}>
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Heading size="small">{f.title}</Heading>
+          <Heading size="small" id={`rule-${rule.id}`}>{f.title}</Heading>
           <Lozenge appearance={APPEARANCE[f.status] ?? 'default'}>{f.status}</Lozenge>
         </Inline>
         <Text>{f.why}</Text>
