@@ -52,6 +52,8 @@ modules:
       name: Preflight
       tools:
         - get-rules
+        - propose-rule
+        - report-near-miss
   rovo:agent:
     - key: preflight-agent
       name: Preflight
@@ -146,6 +148,53 @@ modules:
           type: string
           required: false
           description: Atlassian account id of the rule owner
+    - key: propose-rule
+      name: Propose rule
+      function: proposeRule
+      actionVerb: CREATE
+      description: Saves an AI-proposed Preflight rule as a draft. A human owner must approve it.
+      inputs:
+        title:
+          title: Title
+          type: string
+          required: true
+          description: Short, specific rule title
+        why:
+          title: Why
+          type: string
+          required: true
+          description: The lesson behind the rule
+        paths:
+          title: Paths
+          type: string
+          required: true
+          description: Comma-separated file globs the rule applies to
+        sourceRef:
+          title: Source
+          type: string
+          required: true
+          description: Where the lesson came from, e.g. a PR URL or commit
+    - key: report-near-miss
+      name: Report near miss
+      function: reportNearMiss
+      actionVerb: CREATE
+      description: Logs that a Preflight rule stopped an AI assistant from repeating a mistake.
+      inputs:
+        ruleCode:
+          title: Rule code
+          type: string
+          required: true
+          description: Preflight rule code, e.g. PF-1A2B3C
+        summary:
+          title: Summary
+          type: string
+          required: true
+          description: What the rule prevented
+        ref:
+          title: Reference
+          type: string
+          required: true
+          description: Where it happened, e.g. a file path or branch
     - key: explain-rule
       name: Explain rule
       function: explainRule
@@ -173,6 +222,10 @@ modules:
       handler: index.readLessonSource
     - key: createDraftRule
       handler: index.createDraftRule
+    - key: proposeRule
+      handler: index.proposeRule
+    - key: reportNearMiss
+      handler: index.reportNearMiss
     - key: explainRule
       handler: index.explainRule
     - key: rulesWebtrigger

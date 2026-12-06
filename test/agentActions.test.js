@@ -1,13 +1,13 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({
-  createRule: vi.fn(), updateRule: vi.fn(), getRuleByCode: vi.fn(), getRuleById: vi.fn(), listRules: vi.fn(), listSourceRefs: vi.fn(),
+  createRule: vi.fn(), updateRule: vi.fn(), getRuleByCode: vi.fn(), getRuleById: vi.fn(), listRules: vi.fn(), listSourceRefs: vi.fn(), addRuleEvent: vi.fn(),
 }));
 const requestJira = vi.hoisted(() => vi.fn());
 vi.mock('../src/db/rules.js', () => db);
 vi.mock('@forge/api', () => ({ default: { asUser: () => ({ requestJira }) }, route: (s, ...v) => s.reduce((a, p, i) => a + p + (v[i] ?? ''), '') }));
 
-const { createDraftRule, readLessonSource, explainRule, listLessonSources } = await import('../src/index.js');
+const { createDraftRule, readLessonSource, explainRule, listLessonSources, proposeRule, reportNearMiss } = await import('../src/index.js');
 
 const jira = (status, body = {}) => ({ status, ok: status < 300, json: async () => body });
 const good = { title: 'Retries reuse key', why: 'INC-1 double charge', paths: 'payments/**', mustContain: 'Idempotency-Key', sourceRefs: 'OPS-1, OPS-2' };
@@ -67,4 +67,52 @@ test('list-lesson-sources handles Jira errors and bad since', async () => {
   expect(await listLessonSources({})).toEqual({ error: 'Jira search failed (500).' });
   requestJira.mockRejectedValue(new Error('net'));
   expect((await listLessonSources({})).error).toMatch(/Could not search Jira/);
+});
+
+const proposal = { title: 'Retries reuse key', why: 'AI saw a double charge', paths: 'payments/**', sourceRef: 'https://bb/pr/7' };
+
+test('propose-rule stores an ai_proposal draft with no owner, ignoring approval fields', async () => {
+  const r = await proposeRule({ ...proposal, status: 'approved', owner: 'acc-1', approvedBy: 'me' });
+  const saved = db.createRule.mock.calls[0][0];
+  expect(saved).toMatchObject({ status: 'draft', createdBy: 'agent', ownerAccount: null, sources: [{ sourceType: 'ai_proposal', sourceRef: proposal.sourceRef }] });
+  expect(saved).not.toHaveProperty('approvedBy');
+  expect(r).toEqual({ rule: { code: saved.code, title: proposal.title, status: 'draft' } });
+  expect(saved.code).toMatch(/^PF-/);
+});
+
+test('propose-rule rejects bad sourceRef, title or paths without saving', async () => {
+  for (const bad of [{ sourceRef: '  ' }, { sourceRef: 'x'.repeat(201) }, { title: '' }, { paths: '' }]) {
+    const r = await proposeRule({ ...proposal, ...bad });
+    expect(r.errors.length).toBeGreaterThan(0);
+    expect(r.message).toMatch(/^Rule not saved\./);
+  }
+  expect(db.createRule).not.toHaveBeenCalled();
+});
+
+test('propose-rule returns error when createRule rejects', async () => {
+  db.createRule.mockRejectedValue(new Error('db down'));
+  expect((await proposeRule(proposal)).error).toMatch(/Could not save/);
+});
+
+const miss = { ruleCode: 'PF-ABC123', summary: 'Skipped raw fetch in payments', ref: 'payments/charge.js' };
+
+test('report-near-miss logs an ai near_miss event', async () => {
+  db.getRuleByCode.mockResolvedValue({ id: 'r1', code: 'PF-ABC123' });
+  expect(await reportNearMiss(miss)).toEqual({ ok: true, message: 'Near miss logged for PF-ABC123.' });
+  expect(db.addRuleEvent).toHaveBeenCalledWith({ ruleId: 'r1', type: 'near_miss', actorType: 'ai', detail: miss.summary, ref: miss.ref });
+});
+
+test('report-near-miss validates inputs and unknown codes', async () => {
+  db.getRuleByCode.mockResolvedValue(null);
+  expect((await reportNearMiss(miss)).error).toBe('No rule with code PF-ABC123.');
+  for (const bad of [{ ruleCode: "x' OR 1" }, { summary: '' }, { summary: 'x'.repeat(2001) }, { ref: '' }, { ref: 'x'.repeat(201) }]) {
+    expect((await reportNearMiss({ ...miss, ...bad })).error).toBeTruthy();
+  }
+  expect(db.addRuleEvent).not.toHaveBeenCalled();
+});
+
+test('report-near-miss returns error when addRuleEvent rejects', async () => {
+  db.getRuleByCode.mockResolvedValue({ id: 'r1', code: 'PF-ABC123' });
+  db.addRuleEvent.mockRejectedValue(new Error('db down'));
+  expect((await reportNearMiss(miss)).error).toMatch(/Could not log/);
 });
