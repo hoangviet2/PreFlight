@@ -146,7 +146,7 @@ const App = () => {
               <ModalTitle appearance="danger">Remove demo data?</ModalTitle>
             </ModalHeader>
             <ModalBody>
-              <Text>This deletes every issue and Confluence page labeled preflight-demo, and every demo rule. It cannot be undone.</Text>
+              <Text>This deletes every issue labeled preflight-demo, the seeded Confluence postmortem pages, and every demo rule. It cannot be undone.</Text>
             </ModalBody>
             <ModalFooter>
               <Button appearance="subtle" onClick={() => setConfirming(false)}>Cancel</Button>

@@ -182,12 +182,15 @@ describe('admin page resolvers', () => {
 
   test('remove deletes demo pages, reports a failed page, still removes issues and rules', async () => {
     jira({ issues: [{ key: 'PAY-1' }] });
-    confluence({ pages: [{ id: '10', title: 'A' }, { id: '11', title: 'B' }], failDelete: '/11' });
+    const [a, b] = ['Postmortem — Double charge, Oct 2026', 'Postmortem — JPY refunds, Nov 2026'];
+    confluence({ pages: [{ id: '10', title: a }, { id: '11', title: b }, { id: '12', title: 'Hand-labelled page' }], failDelete: '/11' });
     const res = await handler.removeDemoData({ context });
     const search = requestConfluence.mock.calls.find(([p]) => p.includes('content/search'))[0];
     expect(decodeURIComponent(search)).toContain('label = "preflight-demo"');
-    expect(res.created.map((c) => c.key ?? c.code)).toEqual(['A', 'PAY-1', 'PF-7']);
-    expect(res.failed).toEqual([{ item: 'B', error: 'Confluence returned 403' }]);
+    expect(res.created.map((c) => c.key ?? c.code)).toEqual([a, 'PAY-1', 'PF-7']);
+    expect(res.failed).toEqual([{ item: b, error: 'Confluence returned 403' }]);
+    const deleted = requestConfluence.mock.calls.filter(([, i]) => i?.method === 'DELETE').map(([p]) => p);
+    expect(deleted).toEqual(['/wiki/api/v2/pages/10', '/wiki/api/v2/pages/11']);
     expect(db.deleteDemoRules).toHaveBeenCalled();
   });
 

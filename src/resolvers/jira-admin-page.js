@@ -158,7 +158,9 @@ resolver.define(
   adminOnly(async () => {
     const out = { created: [], failed: [] };
     try {
+      const titles = new Set(DEMO_POSTMORTEMS.map((pm) => pm.title));
       for (const page of await demoPages()) {
+        if (!titles.has(page.title)) continue;
         try {
           await okC(await conf(route`/wiki/api/v2/pages/${page.id}`, { method: 'DELETE' }));
           out.created.push({ kind: 'page', key: page.title });
