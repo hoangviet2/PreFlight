@@ -42,3 +42,17 @@ export function computeNearMisses(events, { since, until } = {}) {
   }));
   return { total: inWindow.length, human, ai: inWindow.length - human, recent };
 }
+
+// Pure: 30-day totals plus a count per ruleId. Events without a ruleId count only toward the totals.
+export function summarizeNearMisses(events, now) {
+  const opts = { since: new Date(now - 30 * 864e5).toISOString(), until: new Date(now).toISOString() };
+  const { total, human, ai } = computeNearMisses(events, opts);
+  const groups = new Map();
+  for (const e of events ?? []) if (e.ruleId != null) groups.set(e.ruleId, [...(groups.get(e.ruleId) ?? []), e]);
+  const byRule = {};
+  for (const [id, list] of groups) {
+    const n = computeNearMisses(list, opts).total;
+    if (n) byRule[id] = n;
+  }
+  return { total, human, ai, byRule };
+}

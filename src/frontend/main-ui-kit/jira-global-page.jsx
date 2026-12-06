@@ -131,6 +131,20 @@ const BridgeSettings = () => {
   );
 };
 
+const NearMissHeadline = ({ state }) => {
+  if (state.loading) return <Spinner label="Loading near misses" />;
+  if (state.error)
+    return (
+      <SectionMessage appearance="error" title="Could not load near misses">
+        <Text>{state.error}</Text>
+      </SectionMessage>
+    );
+  if (!state.total) return <Text>No near misses in the last 30 days yet.</Text>;
+  return (
+    <Text weight="bold">{`${state.total} near miss${state.total === 1 ? '' : 'es'} in the last 30 days: ${state.human} human (fixed before merge) · ${state.ai} AI (reported)`}</Text>
+  );
+};
+
 const App = () => {
   const [filter, setFilter] = useState(undefined);
   const [state, setState] = useState({ loading: true });
@@ -138,7 +152,15 @@ const App = () => {
   const [selected, setSelected] = useState([]);
   const [batch, setBatch] = useState({});
   const [related, setRelated] = useState({});
+  const [nearMisses, setNearMisses] = useState({ loading: true });
   const accountId = useProductContext()?.accountId;
+
+  useEffect(() => {
+    invoke('getNearMisses').then(
+      (res) => setNearMisses(res.error ? { error: res.error } : res),
+      () => setNearMisses({ error: 'Could not load near misses.' }),
+    );
+  }, []);
 
   const load = async () => {
     setState({ loading: true });
@@ -239,7 +261,7 @@ const App = () => {
           </Inline>
         )}
         {state.rules.map((r) => (
-          <RuleCard key={r.id} rule={r} related={related[r.id]}>
+          <RuleCard key={r.id} rule={r} related={related[r.id]} nearMisses={nearMisses.byRule ? (nearMisses.byRule[r.id] ?? 0) : null}>
             {r.status === 'draft' && <Checkbox label="Select" aria-labelledby={`rule-${r.id}`} isChecked={selected.includes(r.id)} isDisabled={!!batch.busy} onChange={() => toggle(r.id)} />}
             {r.status === 'draft' && <DraftActions rule={r} onChanged={load} />}
             {(state.isAdmin || (accountId && r.ownerAccount === accountId)) && <OwnerControl rule={r} onChanged={load} />}
@@ -263,6 +285,7 @@ const App = () => {
       <SectionMessage appearance="information" title="Draft rules from lessons with Rovo">
         <Text>The Preflight Rovo agent drafts rules from Jira incidents and reopened bugs. It needs Rovo enabled on this site.</Text>
       </SectionMessage>
+      <NearMissHeadline state={nearMisses} />
       {batchMessage}
       {body}
       <BridgeSettings />

@@ -33,7 +33,7 @@ const Field = ({ label, children }) => (
   </Inline>
 );
 
-export const RuleCard = ({ rule, related, children }) => {
+export const RuleCard = ({ rule, related, nearMisses, children }) => {
   const f = formatRule(rule);
   return (
     <Box xcss={cardStyle}>
@@ -55,6 +55,8 @@ export const RuleCard = ({ rule, related, children }) => {
         <Field label="Targets"><Text>{f.targets}</Text></Field>
         <Field label="Check"><Text>{f.check}</Text></Field>
         <Field label="Trust"><Text>{f.trust}</Text></Field>
+        {/* undefined hides the row (issue panel, admin page); null shows EMPTY while counts load or fail. */}
+        {nearMisses !== undefined && <Field label="Near misses"><Text>{typeof nearMisses === 'number' ? String(nearMisses) : EMPTY}</Text></Field>}
         {f.approvedAt !== null && (
           <Field label="Approved">
             {f.approvedBy ? <User accountId={f.approvedBy} /> : <Text>{EMPTY}</Text>}
