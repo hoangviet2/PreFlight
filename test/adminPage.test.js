@@ -25,8 +25,8 @@ vi.mock('@forge/api', () => ({
   route: (s, ...v) => s.reduce((a, p, i) => a + p + (v[i] === undefined ? '' : encodeURIComponent(v[i])), ''),
 }));
 
-vi.mock('../src/graph/publish.js', () => ({ getPublishError: vi.fn(async () => null) }));
-const { getPublishError } = await import('../src/graph/publish.js');
+vi.mock('../src/graph/publish.js', () => ({ getPublishError: vi.fn(async () => null), hasConnection: vi.fn(async () => true) }));
+const { getPublishError, hasConnection } = await import('../src/graph/publish.js');
 const db = await import('../src/db/rules.js');
 const { handler, pageAction } = await import('../src/resolvers/jira-admin-page.js');
 const context = { accountId: 'me', localId: 'ari:cloud:ecosystem::extension/app1/env1/static/jira-admin-page' };
@@ -124,11 +124,12 @@ describe('admin page resolvers', () => {
     expect(creates()).toHaveLength(0);
   });
 
-  test('getGraphStatus returns the saved failure or null, admins only', async () => {
+  test('getGraphStatus returns the saved failure or null and whether a connection exists, admins only', async () => {
     jira();
-    expect(await handler.getGraphStatus({ context })).toEqual({ failure: null });
+    expect(await handler.getGraphStatus({ context })).toEqual({ failure: null, noConnection: false });
     getPublishError.mockResolvedValueOnce({ message: 'boom', at: 't' });
-    expect(await handler.getGraphStatus({ context })).toEqual({ failure: { message: 'boom', at: 't' } });
+    hasConnection.mockResolvedValueOnce(false);
+    expect(await handler.getGraphStatus({ context })).toEqual({ failure: { message: 'boom', at: 't' }, noConnection: true });
     jira({ admin: false });
     expect(await handler.getGraphStatus({ context })).toMatchObject({ forbidden: true });
   });
