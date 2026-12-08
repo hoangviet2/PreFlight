@@ -64,7 +64,7 @@ Cloud developer sites have **no Rovo**, so Preflight's `rovo:agent` and `rovo:mc
 ```bash
 forge site provision --non-interactive                 # returns your existing demo site if you already have one
 forge deploy
-forge install --demo-site --product jira --non-interactive
+forge install --demo-site --product jira --non-interactive -e development
 ```
 
 After scope or module changes: `forge deploy && forge install --demo-site --upgrade`.
