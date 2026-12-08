@@ -59,7 +59,7 @@ const App = () => {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState();
-  const [graphFailure, setGraphFailure] = useState();
+  const [graph, setGraph] = useState();
 
   const loadProjects = async () => {
     setState({ loading: true });
@@ -74,7 +74,7 @@ const App = () => {
   useEffect(() => {
     loadProjects();
     // Status errors are ignored so the rest of the page still works.
-    invoke('getGraphStatus').then((res) => setGraphFailure(res?.failure), () => {});
+    invoke('getGraphStatus').then(setGraph, () => {});
   }, []);
 
   const run = async (name, verb) => {
@@ -110,9 +110,17 @@ const App = () => {
   return (
     <Stack space="space.200">
       <Heading size="medium">Preflight demo data</Heading>
-      {graphFailure && (
+      {graph?.failure && (
         <SectionMessage appearance="warning">
-          <Text>Approved rules are not yet searchable in Rovo. Publishing to the Teamwork Graph failed; rules are still enforced from Preflight.</Text>
+          {graph.noConnection ? (
+            <Text>
+              Approved rules are not yet searchable in Rovo because Preflight has no Teamwork Graph connection on this site. A site admin needs to connect the
+              "Preflight rules" connector: Atlassian Administration → Apps → your site → Connected apps → Preflight → View app details → Connections → Connect.
+              Rules approved after that are published. Rules are still enforced from Preflight.
+            </Text>
+          ) : (
+            <Text>{`Approved rules are not yet searchable in Rovo. Publishing to the Teamwork Graph failed: ${graph.failure.message}. Rules are still enforced from Preflight.`}</Text>
+          )}
         </SectionMessage>
       )}
       <Text>Creates sample Jira issues and Confluence postmortem pages (label preflight-demo), plus pre-made draft rules if Confluence is unavailable, so you can try Preflight on an empty site.</Text>

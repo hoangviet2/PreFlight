@@ -9,15 +9,19 @@ vi.mock('@forge/kvs', () => ({
   },
 }));
 const setObjects = vi.fn();
-vi.mock('@forge/teamwork-graph', () => ({ graph: { setObjects: (...a) => setObjects(...a) } }));
+const deleteObjects = vi.fn();
+vi.mock('@forge/teamwork-graph', () => ({
+  graph: { setObjects: (...a) => setObjects(...a), deleteObjectsByExternalId: (...a) => deleteObjects(...a) },
+}));
 
-const { ruleToDocument, publishRule, getPublishError, onConnectionChange } = await import('../src/graph/publish.js');
+const { ruleToDocument, publishRule, unpublishRule, getPublishError, hasConnection, onConnectionChange } = await import('../src/graph/publish.js');
 const rule = { id: 'r1', title: 'Use idempotency keys', why: 'Double charges in INC-1', ownerAccount: 'acc-1', check: { files: ['src/pay/**'], must_contain: ['idempotencyKey'] } };
 
 beforeEach(() => {
   store.clear();
   store.set('graph-connection-id', 'conn-1');
   setObjects.mockReset();
+  deleteObjects.mockReset();
 });
 
 describe('Teamwork Graph publish', () => {
@@ -45,6 +49,30 @@ describe('Teamwork Graph publish', () => {
     await publishRule(rule);
     expect(setObjects).toHaveBeenCalledWith({ objects: [expect.objectContaining({ id: 'preflight-rule-r1' })], connectionId: 'conn-1' });
     expect(await getPublishError()).toBeNull();
+  });
+
+  test('unpublishRule deletes the rule document when a connection exists', async () => {
+    deleteObjects.mockResolvedValue({ success: true });
+    await unpublishRule(rule);
+    expect(deleteObjects).toHaveBeenCalledWith({ objectType: 'atlassian:document', externalIds: ['preflight-rule-r1'], connectionId: 'conn-1' });
+  });
+
+  test('unpublishRule does nothing without a connection', async () => {
+    store.delete('graph-connection-id');
+    expect(await hasConnection()).toBe(false);
+    await unpublishRule(rule);
+    expect(deleteObjects).not.toHaveBeenCalled();
+  });
+
+  test('unpublishRule never throws and leaves the publish error alone', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    deleteObjects.mockRejectedValue(new Error('boom'));
+    await expect(unpublishRule(rule)).resolves.toBeUndefined();
+    deleteObjects.mockResolvedValue({ success: false, error: 'nope' });
+    await expect(unpublishRule(rule)).resolves.toBeUndefined();
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(await getPublishError()).toBeNull();
+    spy.mockRestore();
   });
 
   test('onConnectionChange stores and clears the connection id, top-level or under body', async () => {

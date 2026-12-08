@@ -5,7 +5,7 @@ import api, { route } from '@forge/api';
 import { createRule, deleteDemoRules, getRuleByCode, listRules } from '../db/rules.js';
 import { validateRule } from '../checks/validateRule.js';
 import { DEMO_ISSUES, DEMO_LABEL, DEMO_POSTMORTEMS, DEMO_RULES } from '../seed/demoData.js';
-import { getPublishError } from '../graph/publish.js';
+import { getPublishError, hasConnection } from '../graph/publish.js';
 import { adminOnly, rulesPageUrl, toCheck } from './shared.js';
 
 const resolver = new Resolver();
@@ -200,6 +200,9 @@ resolver.define(
   }, ADMINS),
 );
 
-resolver.define('getGraphStatus', adminOnly(async () => ({ failure: await getPublishError() }), ADMINS));
+resolver.define(
+  'getGraphStatus',
+  adminOnly(async () => ({ failure: await getPublishError(), noConnection: !(await hasConnection()) }), ADMINS),
+);
 
 export const handler = resolver.getDefinitions();
