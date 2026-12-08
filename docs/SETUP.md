@@ -57,17 +57,28 @@ forge settings set usage-analytics false
 
 ---
 
-## 3. Create your developer site
+## 3. Provision your demo site
 
-Atlassian's Codegeist resources recommend:
+Cloud developer sites have **no Rovo**, so Preflight's `rovo:agent` and `rovo:mcp` can't be tested on them. Use a [Forge demo site](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/) instead: it has **Jira, Confluence, Jira Service Management and Rovo**, lasts **90 days**, and each developer gets **one**.
 
 ```bash
-forge site provision
+forge site provision --non-interactive                 # returns your existing demo site if you already have one
+forge deploy
+forge install --demo-site --product jira --non-interactive -e development
+forge install --demo-site --product confluence -e development --non-interactive  # seeded postmortems need Confluence
 ```
 
-This creates a dev site with **Jira, Confluence, Jira Service Management, Rovo (Enterprise), Studio and demo data**. It lasts **90 days** and you can have **one active site**. Note the site URL, e.g. `your-name-dev.atlassian.net`.
+After scope or module changes, upgrade both installs:
 
-Our team's dev site is already provisioned; only provision a new one if you need your own.
+```bash
+forge deploy
+forge install --demo-site --product jira --upgrade -e development
+forge install --demo-site --product confluence --upgrade -e development
+```
+
+Note your site URL (e.g. `your-name-dev.atlassian.net`) locally; don't commit it.
+
+The Bitbucket app (`bitbucket/`) installs on the Bitbucket workspace, not the site, so nothing changes there (see §7).
 
 - [ ] Open the site in a browser and confirm Jira, Confluence and **Rovo** work.
 - [ ] In Jira, create a software project with key **PAY** (name "Payments"). The seeder expects it. (VERIFY in `docs/DEMO_DATA.md` if you change it.)
@@ -226,7 +237,7 @@ forge variables set --encrypt SLACK_BOT_TOKEN xoxb-...
 - [ ] Open Rovo chat → Agents → find **Preflight** after deploying the `rovo:agent` module.
 - [ ] **External MCP** (call Preflight's tools from Claude Code). External exposure is **off by default** and set per site. Steps, in order (same as RISK_CHECKS step 4; the URL is still to be confirmed there):
   1. `forge deploy`
-  2. `forge install` (pick the dev site)
+  2. `forge install --demo-site`
   3. Org/site admin: **Atlassian Administration → Apps → Sites → your site → Connected apps → Preflight → turn on the tools**.
   4. Connect Claude Code:
      ```bash
@@ -278,5 +289,6 @@ Then create the installation link:
 | Function changes don't show | Is `forge tunnel` running? Did you deploy after a manifest change? |
 | 403 on an API call | Missing scope → add to manifest, `forge deploy`, `forge install --upgrade` |
 | Agent not visible in Rovo | Deployed + installed on that site? Rovo active? Check `forge logs` |
+| Rovo missing (no Agents, no Rovo Studio) | You are on a developer site. Use a demo site: `forge site provision`, then `forge install --demo-site` |
 | Merge check never runs | Workspace admin enabled Custom merge checks? Check is enabled for the repo? |
 | External MCP client can't connect | Admin enabled tools in Connected apps? Correct appId in URL? |
