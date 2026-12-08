@@ -38,23 +38,40 @@ function toRule(row) {
   };
 }
 
+const isDuplicate = (err) => /duplicate/i.test(String(err?.message ?? err));
+
+// Next sequential code. Starts at PF-12 so it clears the seeder's PF-3/7/11; 6-char random legacy codes never count.
+async function nextCode() {
+  const rows = await query("SELECT code FROM rules WHERE code LIKE 'PF-%'");
+  const max = Math.max(11, ...rows.map((r) => Number(/^PF-(\d{1,5})$/.exec(r.code)?.[1] ?? 0)));
+  return `PF-${max + 1}`;
+}
+
 export async function createRule(rule) {
   const id = randomUUID();
   const createdAt = now();
-  await query(
-    'INSERT INTO rules (id, code, title, why, owner_account, status, check_json, trust, created_by, created_at, is_demo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    id,
-    rule.code,
-    rule.title,
-    rule.why,
-    rule.ownerAccount ?? null,
-    rule.status ?? 'draft',
-    JSON.stringify(rule.check),
-    rule.trust ?? 0.8,
-    rule.createdBy,
-    createdAt,
-    rule.isDemo ?? false,
-  );
+  // Retry on a duplicate code: two concurrent creates can compute the same max + 1.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await query(
+        'INSERT INTO rules (id, code, title, why, owner_account, status, check_json, trust, created_by, created_at, is_demo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        id,
+        rule.code ?? (await nextCode()),
+        rule.title,
+        rule.why,
+        rule.ownerAccount ?? null,
+        rule.status ?? 'draft',
+        JSON.stringify(rule.check),
+        rule.trust ?? 0.8,
+        rule.createdBy,
+        createdAt,
+        rule.isDemo ?? false,
+      );
+      break;
+    } catch (err) {
+      if (rule.code || attempt >= 3 || !isDuplicate(err)) throw err;
+    }
+  }
   for (const t of rule.targets ?? []) {
     await query('INSERT INTO rule_targets (rule_id, path_glob, service) VALUES (?, ?, ?)', id, t.pathGlob, t.service ?? null);
   }
@@ -158,7 +175,7 @@ export async function addLessonSourceOnce({ sourceType, sourceRef, url }) {
       now(),
     );
   } catch (err) {
-    if (/duplicate/i.test(String(err?.message ?? err))) return false;
+    if (isDuplicate(err)) return false;
     throw err;
   }
   return true;
