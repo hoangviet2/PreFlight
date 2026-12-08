@@ -68,7 +68,13 @@ forge install --demo-site --product jira --non-interactive -e development
 forge install --demo-site --product confluence -e development --non-interactive  # seeded postmortems need Confluence
 ```
 
-After scope or module changes: `forge deploy && forge install --demo-site --upgrade`.
+After scope or module changes, upgrade both installs:
+
+```bash
+forge deploy
+forge install --demo-site --product jira --upgrade -e development
+forge install --demo-site --product confluence --upgrade -e development
+```
 
 Note your site URL (e.g. `your-name-dev.atlassian.net`) locally; don't commit it.
 
