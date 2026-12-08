@@ -32,7 +32,7 @@ const Items = ({ title, items }) =>
 
 const Result = ({ result, verb }) => (
   <Stack space="space.100">
-    {!result.created?.length && !result.skipped?.length && !result.failed?.length && (
+    {!result.created?.length && !result.updated?.length && !result.skipped?.length && !result.failed?.length && (
       <SectionMessage title={verb === 'Removed' ? 'Nothing to remove' : 'Nothing to add'} />
     )}
     {result.confluence && (
@@ -41,6 +41,7 @@ const Result = ({ result, verb }) => (
       </SectionMessage>
     )}
     <Items title={verb} items={result.created} />
+    <Items title="Updated" items={result.updated} />
     <Items title="Already there (skipped)" items={result.skipped} />
     {result.failed?.length > 0 && (
       <SectionMessage appearance="warning" title="Some items failed">

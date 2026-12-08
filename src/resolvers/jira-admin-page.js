@@ -52,7 +52,10 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 const pageBody = (lines, key) =>
   [`<p>Linked issue: <a href="${issueUrl(key)}">${key}</a></p>`, ...lines.map((l) => `<p>${esc(l)}</p>`)].join('');
 
-// Creates the postmortems; returns null when every page exists, else a one-line reason.
+// 'skip' when the page already links to `key`, else 'update' (other project, no link, empty body).
+export const pageAction = (storage, key) => (storage?.match(/href="\/browse\/([^"]+)"/)?.[1] === key ? 'skip' : 'update');
+
+// Creates the postmortems, re-pointing existing ones to `keys`; returns null when every page exists, else a one-line reason.
 async function seedPostmortems(keys, out) {
   let space, existing;
   try {
@@ -64,13 +67,20 @@ async function seedPostmortems(keys, out) {
   let reason = null;
   for (const pm of DEMO_POSTMORTEMS) {
     try {
-      const found = existing.find((p) => p.title === pm.title);
-      if (found) {
-        out.skipped.push({ kind: 'page', key: pm.title });
-        continue;
-      }
       const key = keys[pm.issue];
       if (!key) throw new Error('linked demo issue is missing');
+      const found = existing.find((p) => p.title === pm.title);
+      if (found) {
+        const page = await okC(await conf(route`/wiki/api/v2/pages/${found.id}?body-format=storage`));
+        if (pageAction(page.body?.storage?.value, key) === 'skip') {
+          out.skipped.push({ kind: 'page', key: pm.title });
+          continue;
+        }
+        const body = { id: found.id, status: 'current', title: pm.title, body: { representation: 'storage', value: pageBody(pm.body, key) }, version: { number: page.version.number + 1 } };
+        await okC(await conf(route`/wiki/api/v2/pages/${found.id}`, { ...json(body), method: 'PUT' }));
+        out.updated.push({ kind: 'page', key: pm.title });
+        continue;
+      }
       const body = { spaceId: space.id, status: 'current', title: pm.title, body: { representation: 'storage', value: pageBody(pm.body, key) } };
       const page = await okC(await conf(route`/wiki/api/v2/pages`, json(body)));
       await okC(await conf(route`/wiki/rest/api/content/${page.id}/label`, json([{ prefix: 'global', name: 'postmortem' }, { prefix: 'global', name: DEMO_LABEL }])));
@@ -96,7 +106,7 @@ resolver.define(
     const project = (await projects()).find((p) => p.key === payload?.projectKey);
     if (!project) return { error: 'Pick a project you can see.' };
     const types = (project.issueTypes ?? []).filter((t) => !t.subtask);
-    const out = { created: [], skipped: [], failed: [] };
+    const out = { created: [], updated: [], skipped: [], failed: [] };
 
     const keys = [];
     for (const [i, issue] of DEMO_ISSUES.entries()) {

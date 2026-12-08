@@ -28,7 +28,7 @@ vi.mock('@forge/api', () => ({
 vi.mock('../src/graph/publish.js', () => ({ getPublishError: vi.fn(async () => null) }));
 const { getPublishError } = await import('../src/graph/publish.js');
 const db = await import('../src/db/rules.js');
-const { handler } = await import('../src/resolvers/jira-admin-page.js');
+const { handler, pageAction } = await import('../src/resolvers/jira-admin-page.js');
 const context = { accountId: 'me', localId: 'ari:cloud:ecosystem::extension/app1/env1/static/jira-admin-page' };
 const reply = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
 const project = { key: 'PAY', name: 'Pay', issueTypes: [{ id: '1', name: 'Bug' }, { id: '2', name: 'Task' }, { id: '3', name: 'Sub', subtask: true }] };
@@ -47,12 +47,17 @@ function jira({ admin = true, issues = [], onCreate } = {}) {
 }
 const creates = () => requestJira.mock.calls.filter(([, init]) => init?.method === 'POST');
 
-// Fake Confluence: `pages` is what the label search returns; `space` null means no space.
+// Fake Confluence: `pages` is what the label search returns (a page's `body` is served by GET /pages/{id}); `space` null means no space.
 function confluence({ pages = [], space = { id: 's1' }, failDelete } = {}) {
   let n = 0;
   requestConfluence.mockImplementation(async (path, init) => {
     if (path.includes('/spaces')) return reply({ results: space ? [space] : [] });
-    if (path.includes('content/search')) return reply({ results: pages });
+    if (path.includes('content/search')) return reply({ results: pages.map(({ id, title }) => ({ id, title })) });
+    if (path.includes('body-format=storage')) {
+      const page = pages.find((p) => path.includes(`/pages/${p.id}?`));
+      return reply({ id: page.id, body: { storage: { value: page.body ?? '' } }, version: { number: 4 } });
+    }
+    if (init?.method === 'PUT') return reply({});
     if (init?.method === 'DELETE') return path.endsWith(failDelete) ? reply({}, 403) : reply(null, 204);
     if (path.endsWith('/label')) return reply({});
     if (path.endsWith('/pages')) return reply({ id: `${++n}` });
@@ -60,6 +65,9 @@ function confluence({ pages = [], space = { id: 's1' }, failDelete } = {}) {
   });
 }
 const pageCreates = () => requestConfluence.mock.calls.filter(([p]) => p.endsWith('/pages'));
+const pageUpdates = () => requestConfluence.mock.calls.filter(([, i]) => i?.method === 'PUT');
+const TITLES = ['Postmortem — Double charge, Oct 2026', 'Postmortem — Provider timeouts, Sep 2026', 'Postmortem — JPY refunds, Nov 2026'];
+const linked = (key) => `<p>Linked issue: <a href="/browse/${key}">${key}</a></p><p>x</p>`;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -152,13 +160,40 @@ describe('admin page resolvers', () => {
     expect(JSON.parse(labels[0][1].body).map((l) => l.name)).toEqual(['postmortem', 'preflight-demo']);
   });
 
+  test('pageAction skips only a page already linked to the key', () => {
+    expect(pageAction(linked('PAY-1'), 'PAY-1')).toBe('skip');
+    expect(pageAction(linked('DESIGN-8'), 'PAY-1')).toBe('update');
+    expect(pageAction('<p>no link</p>', 'PAY-1')).toBe('update');
+    expect(pageAction('', 'PAY-1')).toBe('update');
+    expect(pageAction(undefined, 'PAY-1')).toBe('update');
+  });
+
   test('second load with existing pages skips them and creates none', async () => {
     jira({ issues: [{ key: 'PAY-9' }] });
-    confluence({ pages: ['Postmortem — Double charge, Oct 2026', 'Postmortem — Provider timeouts, Sep 2026', 'Postmortem — JPY refunds, Nov 2026'].map((title, i) => ({ id: `${i}`, title })) });
+    confluence({ pages: TITLES.map((title, i) => ({ id: `${i}`, title, body: linked('PAY-9') })) });
     const res = await handler.loadDemoData({ payload: { projectKey: 'PAY' }, context });
     expect(pageCreates()).toHaveLength(0);
+    expect(pageUpdates()).toHaveLength(0);
     expect(res.skipped.filter((s) => s.kind === 'page')).toHaveLength(3);
+    expect(res.updated).toEqual([]);
     expect(db.createRule).not.toHaveBeenCalled();
+  });
+
+  test('load into another project re-points existing pages to its issues', async () => {
+    jira();
+    confluence({ pages: TITLES.map((title, i) => ({ id: `${i}`, title, body: linked('DESIGN-8') })) });
+    const res = await handler.loadDemoData({ payload: { projectKey: 'PAY' }, context });
+    expect(res.confluence).toBeUndefined();
+    expect(pageCreates()).toHaveLength(0);
+    expect(res.updated).toEqual(TITLES.map((key) => ({ kind: 'page', key })));
+    expect(res.skipped.filter((s) => s.kind === 'page')).toHaveLength(0);
+    const puts = pageUpdates();
+    expect(puts.map(([p]) => p)).toEqual(['/wiki/api/v2/pages/0', '/wiki/api/v2/pages/1', '/wiki/api/v2/pages/2']);
+    const bodies = puts.map(([, i]) => JSON.parse(i.body));
+    expect(bodies[0]).toMatchObject({ id: '0', status: 'current', title: TITLES[0], version: { number: 5 } });
+    expect(bodies.map((b) => b.body.value.match(/href="\/browse\/(PAY-\d)"/)[1])).toEqual(['PAY-1', 'PAY-2', 'PAY-3']);
+    expect(bodies.every((b) => b.version.number === 5)).toBe(true);
+    expect(requestConfluence.mock.calls.filter(([p]) => p.endsWith('/label'))).toHaveLength(0);
   });
 
   test('no Confluence space: message, issues still created, 3 pre-made rules', async () => {
