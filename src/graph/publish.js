@@ -14,12 +14,14 @@ const checkText = (c = {}) =>
     .filter(Boolean)
     .join('\n');
 
+const docId = (rule) => `preflight-rule-${rule.id}`;
+
 // One document per rule; the stable id makes every publish an upsert.
 export function ruleToDocument(rule, url) {
   const at = new Date().toISOString();
   return {
     schemaVersion: '1.0',
-    id: `preflight-rule-${rule.id}`,
+    id: docId(rule),
     updateSequenceNumber: Date.now(),
     displayName: rule.title,
     url,
@@ -53,7 +55,20 @@ export async function publishRule(rule, url) {
   }
 }
 
+// Never throws: on retire, removes the rule's document so Rovo stops surfacing it. Failures are only logged.
+export async function unpublishRule(rule) {
+  try {
+    const connectionId = await kvs.get(CONNECTION_KEY);
+    if (!connectionId) return;
+    const res = await graph.deleteObjectsByExternalId({ objectType: 'atlassian:document', externalIds: [docId(rule)], connectionId });
+    if (!res.success) throw new Error(res.error ?? 'deleteObjectsByExternalId failed');
+  } catch (e) {
+    console.error('Teamwork Graph delete failed', e);
+  }
+}
+
 export const getPublishError = async () => (await kvs.get(ERROR_KEY)) ?? null;
+export const hasConnection = async () => !!(await kvs.get(CONNECTION_KEY));
 
 // graph:connector datasource.onConnectionChange: remember the connection publishRule writes to (VERIFY event shape live).
 export async function onConnectionChange(event) {

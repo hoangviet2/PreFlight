@@ -44,6 +44,15 @@ test('trims, drops empties, returns only matching approved rules', async () => {
   });
 });
 
+test('a retired (stale) rule is absent: only approved rules are listed', async () => {
+  const stale = { ...rule(3, 'migrations/**'), status: 'stale' };
+  db.listRules.mockImplementation(async ({ status } = {}) => [{ id: 1, status: 'approved' }, { id: 3, status: 'stale' }].filter((r) => !status || r.status === status));
+  db.getRuleById.mockImplementation(async (id) => ({ 1: A, 3: stale })[id]);
+  const r = await getRules({ files: 'migrations/001.sql' });
+  expect(db.listRules).toHaveBeenCalledWith({ status: 'approved' });
+  expect(r.rules.map((x) => x.code)).toEqual(['R-1']);
+});
+
 test('no match returns message', async () => {
   expect(await getRules({ files: 'src/a.js' })).toEqual({ rules: [], message: 'No approved rules match these files.' });
 });

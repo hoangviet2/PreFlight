@@ -83,6 +83,25 @@ const OwnerControl = ({ rule, onChanged }) => {
   );
 };
 
+const RetireButton = ({ rule, onChanged }) => {
+  const [error, setError] = useState();
+  const [busy, setBusy] = useState(false);
+  const retire = async () => {
+    setBusy(true);
+    const res = await invoke('retireRule', { id: rule.id });
+    setBusy(false);
+    if (res.error) return setError(res.error);
+    setError(undefined);
+    onChanged();
+  };
+  return (
+    <Stack space="space.050">
+      <Button appearance="warning" isDisabled={busy} isLoading={busy} onClick={retire}>Retire</Button>
+      <FieldErrors messages={error && [error]} />
+    </Stack>
+  );
+};
+
 // Hidden for non-admins: the resolver answers { forbidden }, and the section renders nothing.
 const BridgeSettings = () => {
   const [state, setState] = useState({ loading: true });
@@ -264,6 +283,7 @@ const App = () => {
           <RuleCard key={r.id} rule={r} related={related[r.id]} nearMisses={nearMisses.byRule ? (nearMisses.byRule[r.id] ?? 0) : null}>
             {r.status === 'draft' && <Checkbox label="Select" aria-labelledby={`rule-${r.id}`} isChecked={selected.includes(r.id)} isDisabled={!!batch.busy} onChange={() => toggle(r.id)} />}
             {r.status === 'draft' && <DraftActions rule={r} onChanged={load} />}
+            {r.status === 'approved' && (state.isAdmin || (accountId && r.ownerAccount === accountId)) && <RetireButton rule={r} onChanged={load} />}
             {(state.isAdmin || (accountId && r.ownerAccount === accountId)) && <OwnerControl rule={r} onChanged={load} />}
           </RuleCard>
         ))}

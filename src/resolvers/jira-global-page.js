@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { createRule, getRuleById, listAllRuleEvents, listRules, updateRule } from '../db/rules.js';
 import { summarizeNearMisses } from '../checks/nearMiss.js';
 import { validateRule } from '../checks/validateRule.js';
+import { unpublishRule } from '../graph/publish.js';
 import { adminOnly, approveOne, approveRule, isJiraAdmin, rejectOne, rejectRule, safe, toCheck, updateCheck } from './shared.js';
 
 const resolver = new Resolver();
@@ -85,6 +86,23 @@ resolver.define(
     if (rule.ownerAccount !== context.accountId && !(await isJiraAdmin()))
       return { error: 'Only the rule owner or a Jira admin can change the owner.', forbidden: true };
     return { rule: await updateRule(id, { ownerAccount }) };
+  }),
+);
+
+// Approved -> stale, and the Teamwork Graph document goes. Same gate as setOwner.
+resolver.define(
+  'retireRule',
+  safe(async ({ payload, context }) => {
+    const id = payload?.id;
+    if (typeof id !== 'string' || !id) return { error: 'Missing rule id.' };
+    const rule = await getRuleById(id);
+    if (!rule) return { error: 'Rule not found.' };
+    if (rule.ownerAccount !== context.accountId && !(await isJiraAdmin()))
+      return { error: 'Only the rule owner or a Jira admin can retire a rule.', forbidden: true };
+    if (rule.status !== 'approved') return { error: 'Only approved rules can be retired.' };
+    const updated = await updateRule(id, { status: 'stale' });
+    await unpublishRule(rule);
+    return { rule: updated };
   }),
 );
 

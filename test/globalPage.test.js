@@ -30,10 +30,12 @@ vi.mock('@forge/api', () => ({
 vi.mock('@forge/kvs', () => ({
   kvs: { getSecret: async (k) => secrets.get(k), setSecret: async (k, v) => void secrets.set(k, v) },
 }));
+vi.mock('../src/graph/publish.js', () => ({ publishRule: vi.fn(async () => {}), unpublishRule: vi.fn(async () => {}) }));
 const admin = (yes) =>
   requestJira.mockResolvedValue({ ok: true, json: async () => ({ permissions: { ADMINISTER: { havePermission: yes } } }) });
 
 const db = await import('../src/db/rules.js');
+const { unpublishRule } = await import('../src/graph/publish.js');
 const { handler, toRelatedWork } = await import('../src/resolvers/jira-global-page.js');
 const context = { accountId: 'ctx-user' };
 const valid = { title: 'T', why: 'W', paths: ['src/**'], mustContain: ['x'], action: 'warn' };
@@ -82,6 +84,36 @@ describe('global page resolvers', () => {
     expect(db.updateRule).not.toHaveBeenCalled();
     admin(true);
     expect((await handler.setOwner({ payload: { id: 'r1', ownerAccount: 'ctx-user' }, context })).rule.ownerAccount).toBe('ctx-user');
+  });
+
+  test('retireRule moves an approved rule to stale and unpublishes it for its owner', async () => {
+    const rule = { id: 'r1', status: 'approved', ownerAccount: 'ctx-user' };
+    db.getRuleById.mockResolvedValue(rule);
+    expect(await handler.retireRule({ payload: { id: 'r1' }, context })).toEqual({ rule: { id: 'r1', status: 'stale' } });
+    expect(db.updateRule).toHaveBeenCalledWith('r1', { status: 'stale' });
+    expect(unpublishRule).toHaveBeenCalledWith(rule);
+  });
+
+  test('retireRule lets a Jira admin retire, refuses other non-owners', async () => {
+    db.getRuleById.mockResolvedValue({ id: 'r1', status: 'approved', ownerAccount: 'someone-else' });
+    admin(false);
+    expect(await handler.retireRule({ payload: { id: 'r1' }, context })).toEqual({
+      error: 'Only the rule owner or a Jira admin can retire a rule.',
+      forbidden: true,
+    });
+    expect(db.updateRule).not.toHaveBeenCalled();
+    admin(true);
+    expect((await handler.retireRule({ payload: { id: 'r1' }, context })).rule.status).toBe('stale');
+  });
+
+  test('retireRule refuses non-approved rules and bad ids', async () => {
+    db.getRuleById.mockResolvedValue({ id: 'r1', status: 'draft', ownerAccount: 'ctx-user' });
+    expect(await handler.retireRule({ payload: { id: 'r1' }, context })).toEqual({ error: 'Only approved rules can be retired.' });
+    expect(await handler.retireRule({ payload: {}, context })).toEqual({ error: 'Missing rule id.' });
+    db.getRuleById.mockResolvedValue(null);
+    expect(await handler.retireRule({ payload: { id: 'x' }, context })).toEqual({ error: 'Rule not found.' });
+    expect(db.updateRule).not.toHaveBeenCalled();
+    expect(unpublishRule).not.toHaveBeenCalled();
   });
 
   test('listRules reports whether the caller is a Jira admin', async () => {
