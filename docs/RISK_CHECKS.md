@@ -37,6 +37,8 @@ Write:
 
 Result (from docs, not run on a site): read uses per-object `read:graph:<object>:<product>` scopes, as the user, Preview API (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/). Write: connectors ingest documents (https://developer.atlassian.com/platform/teamwork-graph/connector-reference/overview/); object type `atlassian:document` is the docs' example id (https://developer.atlassian.com/platform/forge/manifest-reference/modules/teamwork-graph-connector/); own-app data and EAP status are not answered by the docs. Decision: read go; write pending live spike, fallback is read only.
 
+Write result on the demo site: approvals showed the "not yet searchable in Rovo" banner because no site admin had connected the "Preflight rules" connector, so `onGraphConnectionChange` never stored a connection id and `publishRule` had nowhere to write (diagnosed from the code, not from `forge logs`). Fix is the admin step (Atlassian Administration → Apps → Connected apps → Preflight → Connections → Connect); the admin page banner now says so.
+
 ---
 
 ## Step 3 — Jira site + Bitbucket workspace: one app, shared data? (2–3 h) ⚠️ CRITICAL
