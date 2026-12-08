@@ -61,7 +61,7 @@ Events: the same `rules-bridge` trigger accepts a signed `POST` with `{ events: 
 ```sql
 CREATE TABLE IF NOT EXISTS rules (
   id            VARCHAR(36)  PRIMARY KEY,
-  code          VARCHAR(16)  NOT NULL UNIQUE,         -- PF-7
+  code          VARCHAR(16)  NOT NULL UNIQUE,         -- PF-7; new rules get sequential PF-n from PF-12 (max + 1, retried on duplicate)
   title         VARCHAR(200) NOT NULL,
   why           TEXT         NOT NULL,
   owner_account VARCHAR(128),
@@ -172,7 +172,7 @@ Merge check: `merge-check.js` in the Bitbucket app ("Preflight rules", triggers 
 | `propose-rule` | CREATE | `title`, `why`, `paths`, `sourceRef` | MCP, agent | Creates a **draft** (ai_proposal source) |
 | `list-lesson-sources` | GET | `since` (optional) | agent | Postmortems/incidents/reverts not yet drafted |
 | `read-lesson-source` | GET | `sourceRef` | agent | Returns text of a postmortem/issue for the agent to reason over |
-| `create-draft-rule` | CREATE | `title`, `why`, `paths`, `mustContain`, `mustNotContain`, `action`, `sourceRefs`, `owner` | agent | Validates + stores draft |
+| `create-draft-rule` | CREATE | `title`, `why`, `paths`, `mustContain`, `mustNotContain`, `action`, `sourceRefs` | agent | Validates + stores draft; rejects `mustContain` on a broad glob (last segment starts with `*`). Owner is the invoking user's `accountId` from the action context, else unassigned (**VERIFY** on the demo site) |
 | `explain-rule` | GET | `ruleCode` | agent | Rule card as text, with sources |
 
 Lesson sources: `list-lesson-sources` searches Jira incidents and reopened bugs (falling back to plain bug queries on sites without them) and Confluence pages labelled `postmortem` (`asUser`, CQL), and skips keys already cited by a rule (pages by their first Jira key, `linkedIssue`). If Confluence fails, the Jira sources still come back. `read-lesson-source` takes a Jira issue key or `confluence:<pageId>` and returns plain text. Rules still cite Jira keys only. Slack and reverted PRs come later.

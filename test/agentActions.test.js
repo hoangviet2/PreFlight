@@ -11,7 +11,7 @@ vi.mock('@forge/api', () => ({ default: { asUser: () => ({ requestJira, requestC
 const { createDraftRule, readLessonSource, explainRule, listLessonSources, proposeRule, reportNearMiss } = await import('../src/index.js');
 
 const jira = (status, body = {}) => ({ status, ok: status < 300, json: async () => body });
-const good = { title: 'Retries reuse key', why: 'INC-1 double charge', paths: 'payments/**', mustContain: 'Idempotency-Key', sourceRefs: 'OPS-1, OPS-2' };
+const good = { title: 'Retries reuse key', why: 'INC-1 double charge', paths: 'payments/**/retry*.ts', mustContain: 'Idempotency-Key', sourceRefs: 'OPS-1, OPS-2' };
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -36,6 +36,31 @@ test('create-draft-rule returns readable validation errors', async () => {
   expect(r.message).toMatch(/^Rule not saved\. .*sourceRefs.*title.*action/);
   expect(r.errors.length).toBeGreaterThanOrEqual(3);
   expect(db.createRule).not.toHaveBeenCalled();
+});
+
+test('create-draft-rule rejects mustContain on a broad glob without saving', async () => {
+  for (const paths of ['payments/**', '**/*.ts']) {
+    const r = await createDraftRule({ title: 't', why: 'w', paths, mustContain: 'X', sourceRefs: 'OPS-1' });
+    expect(r.message).toMatch(/^Rule not saved\..*mustNotContain/);
+    expect(r.message).toContain(paths);
+  }
+  expect(db.createRule).not.toHaveBeenCalled();
+});
+
+test('create-draft-rule accepts mustContain on a narrow glob, and mustNotContain on a broad one', async () => {
+  expect((await createDraftRule({ title: 't', why: 'w', paths: 'payments/**/retry*.ts', mustContain: 'X', sourceRefs: 'OPS-1' })).rule).toBeTruthy();
+  expect((await createDraftRule({ ...good, paths: 'payments/**', mustContain: '', mustNotContain: 'x' })).rule).toBeTruthy();
+  expect(db.createRule).toHaveBeenCalledTimes(2);
+});
+
+test('create-draft-rule takes the owner from the action context and ignores payload.owner', async () => {
+  await createDraftRule({ ...good, owner: 'ari:cloud:identity::user/x' });
+  expect(db.createRule.mock.calls[0][0].ownerAccount).toBeNull();
+  await createDraftRule({ ...good, context: { accountId: 'acc-1' } });
+  expect(db.createRule.mock.calls[1][0].ownerAccount).toBe('acc-1');
+  await createDraftRule(good, { principal: { accountId: 'acc-2' } });
+  expect(db.createRule.mock.calls[2][0].ownerAccount).toBe('acc-2');
+  expect(db.createRule.mock.calls[0][0]).not.toHaveProperty('code');
 });
 
 test('read-lesson-source rejects invalid key and handles 404', async () => {
@@ -79,7 +104,7 @@ test('propose-rule stores an ai_proposal draft with no owner, ignoring approval 
   expect(saved).toMatchObject({ status: 'draft', createdBy: 'agent', ownerAccount: null, sources: [{ sourceType: 'ai_proposal', sourceRef: proposal.sourceRef }] });
   expect(saved).not.toHaveProperty('approvedBy');
   expect(r).toEqual({ rule: { code: saved.code, title: proposal.title, status: 'draft' } });
-  expect(saved.code).toMatch(/^PF-/);
+  expect(saved).not.toHaveProperty('code');
 });
 
 test('propose-rule rejects bad sourceRef, title or paths without saving', async () => {

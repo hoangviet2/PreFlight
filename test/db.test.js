@@ -11,7 +11,11 @@ vi.mock('@forge/sql', () => ({
         calls.push({ statement, params });
         return this;
       },
-      execute: async () => ({ rows: rowsQueue.shift() ?? [] }),
+      execute: async () => {
+        const rows = rowsQueue.shift() ?? [];
+        if (rows instanceof Error) throw rows;
+        return { rows };
+      },
     }),
   },
   migrationRunner: {
@@ -68,6 +72,36 @@ describe('rules', () => {
     expect(calls[2].statement).toContain('INSERT INTO rule_sources');
     expect(rule.title).toBe(title);
     expect(rule.targets).toEqual([{ pathGlob: 'a/**', service: null }]);
+  });
+
+  const draft = { title: 't', why: 'w', check: { files: [] }, createdBy: 'agent' };
+  const insertedCodes = () => calls.filter((c) => c.statement.startsWith('INSERT INTO rules')).map((c) => c.params[1]);
+  const dup = () => new Error("Duplicate entry 'PF-12' for key 'code'");
+
+  test('createRule numbers codes PF-12 on an empty table, then max + 1 ignoring legacy codes', async () => {
+    await rules.createRule(draft);
+    expect(calls[0].statement).toBe("SELECT code FROM rules WHERE code LIKE 'PF-%'");
+    expect(insertedCodes()).toEqual(['PF-12']);
+    calls.length = 0;
+    rowsQueue = [[{ code: 'PF-7' }, { code: 'PF-15' }, { code: 'PF-ABC123' }, { code: 'PF-123456' }]];
+    await rules.createRule(draft);
+    expect(insertedCodes()).toEqual(['PF-16']);
+  });
+
+  test('createRule keeps a caller-supplied code', async () => {
+    await rules.createRule({ ...draft, code: 'PF-7' });
+    expect(calls[0].statement).toMatch(/^INSERT INTO rules/);
+    expect(insertedCodes()).toEqual(['PF-7']);
+  });
+
+  test('createRule retries a duplicate code with a recomputed code, and gives up after 3 attempts', async () => {
+    rowsQueue = [[], dup(), [{ code: 'PF-12' }]];
+    await rules.createRule(draft);
+    expect(insertedCodes()).toEqual(['PF-12', 'PF-13']);
+    calls.length = 0;
+    rowsQueue = [[], dup(), [], dup(), [], dup()];
+    await expect(rules.createRule(draft)).rejects.toThrow(/Duplicate/);
+    expect(insertedCodes()).toHaveLength(3);
   });
 
   test('getRuleById maps rows to a rule object, or returns null', async () => {

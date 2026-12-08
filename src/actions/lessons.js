@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import api, { route } from '@forge/api';
 import { addRuleEvent, createRule, getRuleByCode, getRuleById, listSourceRefs } from '../db/rules.js';
 import { validateRule } from '../checks/validateRule.js';
@@ -15,6 +14,8 @@ const LESSON_JQL = [
   'issuetype = Bug',
 ];
 
+// Last path segment starts with `*`, e.g. `payments/**` or `*.ts`: too broad for mustContain.
+const isBroadGlob = (g) => g.split('/').pop().startsWith('*');
 const list = (s) => (typeof s === 'string' ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
 
 function adfText(node) {
@@ -107,16 +108,13 @@ export const readLessonSource = async (payload) => {
   }
 };
 
-export const createDraftRule = async (payload) => {
+export const createDraftRule = async (payload, context) => {
   const p = payload ?? {};
   const sourceRefs = list(p.sourceRefs);
   const errors = [];
   if (!sourceRefs.length) errors.push({ field: 'sourceRefs', message: 'sourceRefs: cite at least one Jira issue key' });
   const badRef = sourceRefs.find((r) => !ISSUE_KEY.test(r));
   if (badRef) errors.push({ field: 'sourceRefs', message: `sourceRefs: "${badRef}" is not a Jira issue key` });
-  if (p.owner != null && (typeof p.owner !== 'string' || p.owner.length > 128)) {
-    errors.push({ field: 'owner', message: 'owner: must be an account id of at most 128 characters' });
-  }
   const v = validateRule({
     title: p.title,
     why: p.why,
@@ -126,14 +124,21 @@ export const createDraftRule = async (payload) => {
     action: p.action?.trim?.() || 'warn',
   });
   if (!v.ok) errors.push(...v.errors);
+  const broad = list(p.mustContain).length ? list(p.paths).find(isBroadGlob) : null;
+  if (broad) {
+    errors.push({
+      field: 'mustContain',
+      message: `mustContain: "${broad}" is too broad, since every matched file must contain the pattern. Use mustNotContain on the risky pattern or a narrower glob`,
+    });
+  }
   if (errors.length) return { errors, message: `Rule not saved. ${errors.map((e) => e.message).join('; ')}.` };
   const r = v.rule;
+  const owner = [p.context?.accountId, context?.principal?.accountId].find((a) => typeof a === 'string' && a && a.length <= 128);
   try {
     const rule = await createRule({
-      code: `PF-${randomBytes(3).toString('hex').toUpperCase()}`,
       title: r.title,
       why: r.why,
-      ownerAccount: p.owner?.trim() || null,
+      ownerAccount: owner ?? null,
       status: 'draft',
       check: { files: r.paths, must_contain: r.mustContain, must_not_contain: r.mustNotContain, action: r.action },
       targets: r.paths.map((pathGlob) => ({ pathGlob })),
@@ -182,7 +187,6 @@ export const proposeRule = async (payload) => {
   const r = v.rule;
   try {
     const rule = await createRule({
-      code: `PF-${randomBytes(3).toString('hex').toUpperCase()}`,
       title: r.title,
       why: r.why,
       ownerAccount: null,
@@ -202,7 +206,7 @@ export const proposeRule = async (payload) => {
 export const reportNearMiss = async (payload) => {
   const p = payload ?? {};
   const code = p.ruleCode?.trim?.() ?? '';
-  if (!RULE_CODE.test(code)) return { error: 'ruleCode must be a Preflight rule code like PF-1A2B3C.' };
+  if (!RULE_CODE.test(code)) return { error: 'ruleCode must be a Preflight rule code like PF-12.' };
   const summary = text(p.summary, 2000);
   if (!summary) return { error: 'summary must be 1 to 2000 characters.' };
   const ref = text(p.ref, 200);

@@ -33,7 +33,6 @@ resolver.define(
     if (!v.ok) return { errors: v.errors };
     const r = v.rule;
     const rule = await createRule({
-      code: `PF-${randomBytes(3).toString('hex').toUpperCase()}`,
       title: r.title,
       why: r.why,
       check: toCheck(r),

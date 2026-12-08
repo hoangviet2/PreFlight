@@ -154,11 +154,6 @@ modules:
           type: string
           required: true
           description: Comma-separated Jira issue keys the rule comes from
-        owner:
-          title: Owner
-          type: string
-          required: false
-          description: Atlassian account id of the rule owner
     - key: propose-rule
       name: Propose rule
       function: proposeRule

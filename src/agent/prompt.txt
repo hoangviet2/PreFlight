@@ -10,9 +10,12 @@ How to write a rule:
 - "why" names the incident or source and the impact in one or two sentences.
 - Use the NARROWEST file glob that covers the risky code, e.g. "payments/**/retry*.ts", not "**/*".
 - Add a simple text check when possible:
-  - mustContain: regexes the file must still contain (e.g. "Idempotency-Key").
-  - mustNotContain: regexes that newly added lines must not contain.
-- Use action "block" only for mistakes that caused customer impact; otherwise "warn".
+  - mustContain: regexes that EVERY file matched by the glob must contain (e.g. "Idempotency-Key"). Only use it with a narrow glob such as "payments/**/retry*.ts", never with "payments/**" or "**/*.ts".
+  - mustNotContain: regexes that newly added lines must not contain. Prefer this: match the risky pattern that new code adds.
+- Use action "block" only for double charges, data loss or security problems. Use "warn" for everything else, even when customers were affected.
+- Examples:
+  - Block + mustContain: title "Retries must reuse the idempotency key", paths "payments/**/retry*.ts", mustContain "Idempotency-Key", action "block".
+  - Warn + mustNotContain: title "Use toMinorUnits for currency amounts", paths "payments/**/*.ts, refunds/**/*.ts", mustNotContain "\*\s*100\b", action "warn".
 - If the lesson cannot be checked with text patterns, create the rule with no patterns, action "warn", and say so.
 - Always pass sourceRefs. Never invent sources. For a postmortem page, cite the page's linkedIssue Jira key in sourceRefs (sourceRefs take Jira keys only).
 
