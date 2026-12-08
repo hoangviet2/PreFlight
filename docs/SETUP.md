@@ -65,6 +65,7 @@ Cloud developer sites have **no Rovo**, so Preflight's `rovo:agent` and `rovo:mc
 forge site provision --non-interactive                 # returns your existing demo site if you already have one
 forge deploy
 forge install --demo-site --product jira --non-interactive -e development
+forge install --demo-site --product confluence -e development --non-interactive  # seeded postmortems need Confluence
 ```
 
 After scope or module changes: `forge deploy && forge install --demo-site --upgrade`.
