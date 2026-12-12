@@ -59,6 +59,7 @@ export const RuleCard = ({ rule, related, nearMisses, children }) => {
             {related.map((w) => <Link key={w.url} href={w.url}>{`${w.key} · ${w.summary}`}</Link>)}
           </Field>
         )}
+        {/* "No owner", not EMPTY: a shipped acceptance criterion of issue #84 (PR #88). */}
         <Field label="Owner">{f.owner ? <User accountId={f.owner} /> : <Text>No owner</Text>}</Field>
         <Field label="Targets"><Text>{f.targets}</Text></Field>
         <Field label="Check"><Text>{f.check}</Text></Field>
