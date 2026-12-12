@@ -18,7 +18,7 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
 
 1. Open the installation link: `TODO: link`
 2. Install into your Jira site (and Confluence, if prompted).
-3. Install into your Bitbucket workspace. Then: **Workspace settings → Custom merge checks → enable "Preflight rules"**, and tick **Required** where available (Bitbucket Premium).
+3. Install into your Bitbucket workspace. Then: **Workspace settings → Custom merge checks → enable them**; in each repo, **Repository settings → Merge checks → enable "Preflight rules"** for the target branch, and tick **Required** where available (Bitbucket Premium).
 4. In Jira: **Apps → Preflight settings and demo data → Load demo data** (about 1 minute).
 5. Import the sample repo `payments-service` into your Bitbucket workspace: `TODO: link`
 6. Open **Apps → Preflight rules** to see drafts and approve them.
