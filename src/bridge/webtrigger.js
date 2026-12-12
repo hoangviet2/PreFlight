@@ -1,5 +1,5 @@
 import { kvs } from '@forge/kvs';
-import { addRuleEventOnce, getRuleByCode, listRules } from '../db/rules.js';
+import { addRuleEventOnce, getRuleByCode, getRuleById, listRules } from '../db/rules.js';
 import { sign, verify } from './sign.js';
 
 const text = (statusCode, message) => ({
@@ -41,7 +41,7 @@ async function insertEvents(events) {
   return { inserted };
 }
 
-// Jira side: returns approved rules (GET) or stores rule events (POST) to a request signed with the shared secret.
+// Jira side: returns approved rules with sources (GET) or stores rule events (POST) to a request signed with the shared secret.
 export async function rulesWebtrigger(req) {
   // The secret from the Jira settings page wins; the Forge variable is the dev fallback.
   const secret = (await kvs.getSecret('bridge-secret')) || process.env.PREFLIGHT_BRIDGE_SECRET;
@@ -58,7 +58,10 @@ export async function rulesWebtrigger(req) {
     }
   } else {
     try {
-      body = JSON.stringify({ rules: await listRules({ status: 'approved' }) });
+      const approved = await listRules({ status: 'approved' });
+      // ponytail: N+1 getRuleById per approved rule (as in get_rules); add a joined query if rule count grows.
+      const full = await Promise.all(approved.map((r) => getRuleById(r.id)));
+      body = JSON.stringify({ rules: full.filter(Boolean) });
     } catch {
       return text(500, 'Could not load rules');
     }

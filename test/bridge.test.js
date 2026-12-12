@@ -5,6 +5,7 @@ const store = new Map();
 const secrets = new Map();
 const listRules = vi.fn();
 const getRuleByCode = vi.fn();
+const getRuleById = vi.fn();
 const addRuleEventOnce = vi.fn();
 const requestBitbucket = vi.fn();
 vi.mock('@forge/api', () => ({
@@ -21,7 +22,7 @@ vi.mock('@forge/kvs', () => ({
     setSecret: async (k, v) => void secrets.set(k, v),
   },
 }));
-vi.mock('../src/db/rules.js', () => ({ listRules, getRuleByCode, addRuleEventOnce }));
+vi.mock('../src/db/rules.js', () => ({ listRules, getRuleByCode, getRuleById, addRuleEventOnce }));
 vi.mock('@forge/resolver', () => ({
   default: class {
     fns = {};
@@ -41,10 +42,13 @@ const settings = await import('../bitbucket/src/resolvers/bitbucket-settings.js'
 
 const SECRET = 'test-secret';
 const RULES = [{ id: 1, title: 'No raw SQL', ownerAccount: 'owner-1' }];
+const SOURCES = [{ sourceType: 'incident', sourceRef: 'INC-1', url: 'https://example.atlassian.net/browse/INC-1' }];
+const FULL = [{ ...RULES[0], targets: [{ pathGlob: 'src/**' }], sources: SOURCES }];
 
 beforeEach(() => {
   fetch.mockReset();
   listRules.mockReset().mockResolvedValue(RULES);
+  getRuleById.mockReset().mockImplementation(async (id) => FULL.find((r) => r.id === id) ?? null);
   getRuleByCode.mockReset().mockImplementation(async (code) => (code === 'PF-1' ? { id: 'r1', code } : null));
   addRuleEventOnce.mockReset().mockResolvedValue(true);
   store.clear();
@@ -81,15 +85,18 @@ test('webtrigger returns 401 without rules for bad, stale or missing signatures'
     expect(res.body).not.toContain('No raw SQL');
   }
   expect(listRules).not.toHaveBeenCalled();
+  expect(getRuleById).not.toHaveBeenCalled();
 });
 
-test('webtrigger returns 200 with a verifiable signed body', async () => {
+test('webtrigger returns 200 with a verifiable signed body including rule sources', async () => {
   const ts = String(Date.now());
   const res = await rulesWebtrigger(req(ts, sign(SECRET, ts, '')));
   expect(res.statusCode).toBe(200);
   expect(listRules).toHaveBeenCalledWith({ status: 'approved' });
-  expect(JSON.parse(res.body)).toEqual({ rules: RULES });
+  expect(getRuleById).toHaveBeenCalledWith(1);
+  expect(JSON.parse(res.body)).toEqual({ rules: FULL });
   expect(JSON.parse(res.body).rules[0].ownerAccount).toBe('owner-1');
+  expect(JSON.parse(res.body).rules[0].sources).toEqual(SOURCES);
   const h = res.headers;
   expect(verify(SECRET, h['x-preflight-timestamp'][0], res.body, h['x-preflight-signature'][0])).toBe(true);
 });
@@ -99,6 +106,24 @@ test('webtrigger returns a generic 500 when the database fails', async () => {
   const ts = String(Date.now());
   const res = await rulesWebtrigger(req(ts, sign(SECRET, ts, '')));
   expect(res.statusCode).toBe(500);
+  expect(res.body).not.toContain('leaked');
+});
+
+test('webtrigger leaves out rules that getRuleById no longer finds, keeping list order', async () => {
+  listRules.mockResolvedValue([{ id: 2, title: 'Gone' }, ...RULES]);
+  const ts = String(Date.now());
+  const res = await rulesWebtrigger(req(ts, sign(SECRET, ts, '')));
+  expect(res.statusCode).toBe(200);
+  expect(getRuleById).toHaveBeenCalledWith(2);
+  expect(JSON.parse(res.body)).toEqual({ rules: FULL });
+});
+
+test('webtrigger returns a generic 500 when getRuleById fails', async () => {
+  getRuleById.mockRejectedValue(new Error('db password leaked'));
+  const ts = String(Date.now());
+  const res = await rulesWebtrigger(req(ts, sign(SECRET, ts, '')));
+  expect(res.statusCode).toBe(500);
+  expect(res.body).toBe('Could not load rules');
   expect(res.body).not.toContain('leaked');
 });
 
@@ -150,6 +175,8 @@ test('POST with a bad signature is 401', async () => {
   const res = await rulesWebtrigger(post(JSON.stringify({ events: [ev()] }), 'wrong'));
   expect(res.statusCode).toBe(401);
   expect(addRuleEventOnce).not.toHaveBeenCalled();
+  expect(listRules).not.toHaveBeenCalled();
+  expect(getRuleById).not.toHaveBeenCalled();
 });
 
 test('POST rejects invalid bodies with 400 and no insert', async () => {
@@ -179,6 +206,7 @@ test('POST stores events as system, skips unknown codes and returns signed { ins
   const h = res.headers;
   expect(verify(SECRET, h['x-preflight-timestamp'][0], res.body, h['x-preflight-signature'][0])).toBe(true);
   expect(listRules).not.toHaveBeenCalled();
+  expect(getRuleById).not.toHaveBeenCalled();
 });
 
 test('POST returns a generic 500 when the database fails', async () => {
@@ -191,7 +219,7 @@ test('POST returns a generic 500 when the database fails', async () => {
 test('GET with method set still returns rules', async () => {
   const ts = String(Date.now());
   const res = await rulesWebtrigger({ ...req(ts, sign(SECRET, ts, '')), method: 'GET' });
-  expect(JSON.parse(res.body)).toEqual({ rules: RULES });
+  expect(JSON.parse(res.body)).toEqual({ rules: FULL });
 });
 
 test('postRuleEvents sends a signed POST and never throws', async () => {
