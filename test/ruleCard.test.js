@@ -23,3 +23,18 @@ test('RuleCard shows near misses, — while unknown, and no row when not passed'
   expect(JSON.stringify(RuleCard({ rule, nearMisses: null }))).toMatch(/"Near misses".*"—"/);
   expect(JSON.stringify(RuleCard({ rule }))).not.toContain('Near misses');
 });
+
+test('formatRule check line is sentence case and leaves out empty lists', () => {
+  const check = (c) => formatRule({ check: c }).check;
+  expect(check({ action: 'block', must_contain: ['a'], must_not_contain: [] })).toBe('Block · Must contain: a');
+  expect(check({ action: 'warn', must_contain: ['a', 'b'], must_not_contain: ['c'] })).toBe('Warn · Must contain: a, b · Must not contain: c');
+  expect(check({ action: 'warn', must_not_contain: ['c'] })).toBe('Warn · Must not contain: c');
+  expect(check({ action: 'warn', must_contain: [], must_not_contain: [] })).toBe('Warn');
+  expect(check({ must_contain: ['a'] })).toBe('— · Must contain: a');
+});
+
+test('RuleCard status lozenge is sentence case', () => {
+  for (const [status, label] of [['draft', 'Draft'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['stale', 'Stale']]) {
+    expect(JSON.stringify(RuleCard({ rule: { status } }))).toContain(`"children":"${label}"`);
+  }
+});
