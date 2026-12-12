@@ -184,7 +184,12 @@ resolver.define(
     }
     for (const key of await searchKeys(`labels = ${DEMO_LABEL}`)) {
       try {
-        await ok(await jira(route`/rest/api/3/issue/${key}`, { method: 'DELETE' }));
+        const res = await jira(route`/rest/api/3/issue/${key}`, { method: 'DELETE' });
+        if (res.status === 403) {
+          out.failed.push({ item: key, error: `You need the Delete issues permission in ${key.replace(/-\d+$/, '')}` });
+          continue;
+        }
+        await ok(res);
         out.created.push({ kind: 'issue', key });
       } catch (e) {
         out.failed.push({ item: key, error: e.message });
