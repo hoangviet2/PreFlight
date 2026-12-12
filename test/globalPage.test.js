@@ -128,7 +128,29 @@ describe('global page resolvers', () => {
       status: 'approved',
       approvedBy: 'ctx-user',
       approvedAt: expect.stringMatching(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/),
+      ownerAccount: 'ctx-user',
     });
+  });
+
+  test('approve makes the approver the owner of an ownerless draft', async () => {
+    db.getRuleById.mockResolvedValue({ id: 'r1', status: 'draft', ownerAccount: null });
+    const res = await handler.approveRule({ payload: { id: 'r1' }, context });
+    expect(db.updateRule).toHaveBeenCalledWith('r1', expect.objectContaining({ status: 'approved', approvedBy: 'ctx-user', ownerAccount: 'ctx-user' }));
+    expect(res.rule.ownerAccount).toBe('ctx-user');
+  });
+
+  test('approve keeps an existing owner', async () => {
+    db.getRuleById.mockResolvedValue({ id: 'r1', status: 'draft', ownerAccount: 'carlos' });
+    await handler.approveRule({ payload: { id: 'r1' }, context });
+    expect(db.updateRule.mock.calls[0][1]).not.toHaveProperty('ownerAccount');
+  });
+
+  test('a Jira admin can set an owner on an ownerless approved rule', async () => {
+    db.getRuleById.mockResolvedValue({ id: 'r1', status: 'approved', ownerAccount: null });
+    admin(true);
+    expect(await handler.setOwner({ payload: { id: 'r1', ownerAccount: 'new' }, context })).toEqual({ rule: { id: 'r1', ownerAccount: 'new' } });
+    admin(false);
+    expect(await handler.setOwner({ payload: { id: 'r1', ownerAccount: 'new' }, context })).toMatchObject({ forbidden: true });
   });
 
   test('approve, reject and edit refuse non-draft rules', async () => {
@@ -151,6 +173,7 @@ describe('global page resolvers', () => {
         status: 'approved',
         approvedBy: 'ctx-user',
         approvedAt: expect.stringMatching(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/),
+        ownerAccount: 'ctx-user',
       });
     expect(db.updateRule).toHaveBeenCalledTimes(2);
   });

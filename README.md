@@ -10,7 +10,7 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
 
 1. **Learns** from incidents, postmortems, Slack threads, reverts and reopened bugs.
 2. **Drafts rules with checks** using the Preflight Rovo agent. A human approves every rule.
-3. **Checks pull requests** in Bitbucket and blocks merges that repeat a known mistake.
+3. **Checks pull requests** in Bitbucket and flags merges that repeat a known mistake on every plan, blocking them when the check is Required (Bitbucket Premium).
 4. **Teaches AI coding assistants** through MCP (`get_rules`), and learns from them (`report_near_miss`, `propose_rule`).
 5. **Counts near misses**, so you can see the mistakes it stopped.
 
@@ -18,7 +18,7 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
 
 1. Open the installation link: `TODO: link`
 2. Install into your Jira site (and Confluence, if prompted).
-3. Install into your Bitbucket workspace. Then: **Workspace settings → Custom merge checks → enable "Preflight rules"**.
+3. Install into your Bitbucket workspace. Then: **Workspace settings → Custom merge checks → enable them**; in each repo, **Repository settings → Merge checks → enable "Preflight rules"** for the target branch, and tick **Required** where available (Bitbucket Premium).
 4. In Jira: **Apps → Preflight settings and demo data → Load demo data** (about 1 minute).
 5. Import the sample repo `payments-service` into your Bitbucket workspace: `TODO: link`
 6. Open **Apps → Preflight rules** to see drafts and approve them.

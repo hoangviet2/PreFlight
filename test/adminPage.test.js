@@ -96,7 +96,7 @@ describe('admin page resolvers', () => {
     expect(first).toMatchObject({ project: { key: 'PAY' }, issuetype: { id: '1' }, labels: ['incident', 'preflight-demo'] });
     expect(first.description.type).toBe('doc');
     expect(JSON.parse(creates()[1][1].body).fields.issuetype.id).toBe('2');
-    expect(db.createRule).toHaveBeenCalledWith(expect.objectContaining({ code: 'PF-7', status: 'draft', isDemo: true }));
+    expect(db.createRule).toHaveBeenCalledWith(expect.objectContaining({ code: 'PF-7', status: 'draft', isDemo: true, ownerAccount: 'me' }));
     expect(db.createRule.mock.calls[0][0].sources[0]).toEqual({ sourceType: 'jira', sourceRef: 'PAY-219' });
   });
 
