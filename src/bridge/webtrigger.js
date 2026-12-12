@@ -47,6 +47,12 @@ export async function rulesWebtrigger(req) {
   const secret = (await kvs.getSecret('bridge-secret')) || process.env.PREFLIGHT_BRIDGE_SECRET;
   const ok = verify(secret, header(req, 'x-preflight-timestamp'), req.body ?? '', header(req, 'x-preflight-signature'));
   if (!ok) return text(401, 'Unauthorized');
+  // Only the Bitbucket app holds the secret; the library hides "Connect Bitbucket" once this is set.
+  try {
+    await kvs.set('bitbucket-connected', true);
+  } catch (e) {
+    console.warn('Could not record Bitbucket contact', e);
+  }
   let body;
   if (req.method === 'POST') {
     const events = parseEvents(req.body ?? '');

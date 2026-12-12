@@ -185,7 +185,7 @@ const App = () => {
     setState({ loading: true });
     try {
       const res = await invoke('listRules', { status: filter });
-      setState(res.error ? { error: res.error } : { rules: res.rules, isAdmin: res.isAdmin });
+      setState(res.error ? { error: res.error } : { rules: res.rules, isAdmin: res.isAdmin, bitbucketConnected: res.bitbucketConnected });
       // Keep only ids that are still visible drafts, so the bar never acts on hidden rules.
       if (!res.error) setSelected((sel) => sel.filter((id) => res.rules.some((r) => r.id === id && r.status === 'draft')));
       // Not awaited: cards render now, related work fills in later or never.
@@ -305,6 +305,11 @@ const App = () => {
       <SectionMessage appearance="information" title="Draft rules from lessons with Rovo">
         <Text>The Preflight Rovo agent drafts rules from Jira incidents and reopened bugs. It needs Rovo enabled on this site.</Text>
       </SectionMessage>
+      {state.bitbucketConnected === false && (
+        <SectionMessage appearance="warning" title="Connect Bitbucket to enforce checks">
+          <Text>Rules can still be drafted and approved. A Jira admin connects Bitbucket from the Bitbucket connection section on this page.</Text>
+        </SectionMessage>
+      )}
       <NearMissHeadline state={nearMisses} />
       {batchMessage}
       {body}
