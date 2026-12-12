@@ -40,7 +40,7 @@ const NewRuleForm = ({ onSaved, onCancel }) => {
     onSaved();
   };
   return (
-    <Stack space="space.150">
+    <Stack space="space.100">
       <Heading size="medium">New rule</Heading>
       <Stack space="space.050">
         <Label labelFor="title">Title</Label>
@@ -307,7 +307,7 @@ const App = () => {
       </SectionMessage>
       {state.bitbucketConnected === false && (
         <SectionMessage appearance="warning" title="Connect Bitbucket to enforce checks">
-          <Text>Rules can still be drafted and approved. A Jira admin connects Bitbucket from the Bitbucket connection section on this page.</Text>
+          <Text>Rules can still be drafted and approved. A Jira admin connects Bitbucket from the Bitbucket connection section on this page. Already connected? This message clears after you open a pull request with the Preflight card.</Text>
         </SectionMessage>
       )}
       <NearMissHeadline state={nearMisses} />
