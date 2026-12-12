@@ -52,7 +52,7 @@ describe('issue panel resolvers', () => {
   test('approveRule records the approver and time', async () => {
     db.getRuleById.mockResolvedValue(draft);
     await handler.approveRule({ payload: { id: 'r1' }, context });
-    expect(db.updateRule).toHaveBeenCalledWith('r1', expect.objectContaining({ status: 'approved', approvedBy: 'ctx-user' }));
+    expect(db.updateRule).toHaveBeenCalledWith('r1', expect.objectContaining({ status: 'approved', approvedBy: 'ctx-user', ownerAccount: 'ctx-user' }));
     expect(db.updateRule.mock.calls[0][1].approvedAt).toBeTruthy();
   });
 

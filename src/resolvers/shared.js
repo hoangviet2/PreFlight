@@ -54,7 +54,10 @@ export async function approveOne(id, context) {
   const found = await draftOrError(id);
   if (found.error) return found;
   const approvedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
-  const rule = await updateRule(found.rule.id, { status: 'approved', approvedBy: context.accountId, approvedAt });
+  const fields = { status: 'approved', approvedBy: context.accountId, approvedAt };
+  // An approved rule always has an owner, or its block can never be lifted.
+  if (!found.rule.ownerAccount) fields.ownerAccount = context.accountId;
+  const rule = await updateRule(found.rule.id, fields);
   const path = rulesPageUrl(context);
   await publishRule(rule, path && `${context.siteUrl ?? ''}${path}`).catch(console.error);
   return { rule };
