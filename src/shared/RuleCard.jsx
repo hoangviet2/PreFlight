@@ -6,6 +6,7 @@ const APPEARANCE = { draft: 'inprogress', approved: 'success', rejected: 'remove
 const cardStyle = xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius', padding: 'space.200' });
 
 const list = (v) => (Array.isArray(v) && v.length ? v.join(', ') : EMPTY);
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : EMPTY);
 
 // Pure formatting, exported for tests. Any missing field becomes EMPTY.
 export function formatRule(rule) {
@@ -19,7 +20,14 @@ export function formatRule(rule) {
     // Bridged rules carry no targets rows; their globs are check.files.
     targets: list(r.targets?.length ? r.targets.map((t) => t?.pathGlob).filter(Boolean) : c.files),
     sources: (r.sources ?? []).filter(Boolean).map((s) => ({ label: [s.sourceType, s.sourceRef].filter(Boolean).join(': ') || EMPTY, url: s.url })),
-    check: `${c.action || EMPTY} · must contain: ${list(c.must_contain)} · must not contain: ${list(c.must_not_contain)}`,
+    // Empty lists are left out: "Block · Must contain: x", or just "Warn".
+    check: [
+      cap(c.action),
+      c.must_contain?.length && `Must contain: ${list(c.must_contain)}`,
+      c.must_not_contain?.length && `Must not contain: ${list(c.must_not_contain)}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
     owner: r.ownerAccount || null,
     approvedBy: r.status === 'approved' ? r.approvedBy || null : null,
     approvedAt: r.status === 'approved' ? r.approvedAt || EMPTY : null,
@@ -40,7 +48,7 @@ export const RuleCard = ({ rule, related, nearMisses, children }) => {
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <Heading size="small" id={`rule-${rule.id}`}>{f.title}</Heading>
-          <Lozenge appearance={APPEARANCE[f.status] ?? 'default'}>{f.status}</Lozenge>
+          <Lozenge appearance={APPEARANCE[f.status] ?? 'default'}>{cap(f.status)}</Lozenge>
         </Inline>
         <Text>{f.why}</Text>
         <Field label="Sources">
@@ -51,6 +59,7 @@ export const RuleCard = ({ rule, related, nearMisses, children }) => {
             {related.map((w) => <Link key={w.url} href={w.url}>{`${w.key} · ${w.summary}`}</Link>)}
           </Field>
         )}
+        {/* "No owner", not EMPTY: a shipped acceptance criterion of issue #84 (PR #88). */}
         <Field label="Owner">{f.owner ? <User accountId={f.owner} /> : <Text>No owner</Text>}</Field>
         <Field label="Targets"><Text>{f.targets}</Text></Field>
         <Field label="Check"><Text>{f.check}</Text></Field>

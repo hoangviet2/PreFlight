@@ -27,8 +27,10 @@ vi.mock('@forge/api', () => ({
   route: (s, ...v) => s.reduce((a, p, i) => a + p + (v[i] ?? ''), ''),
   webTrigger: { getUrl: async (key) => `https://x.hello.atlassian-dev.net/${key}` },
 }));
+const store = new Map();
+const kvsGet = vi.fn(async (k) => store.get(k));
 vi.mock('@forge/kvs', () => ({
-  kvs: { getSecret: async (k) => secrets.get(k), setSecret: async (k, v) => void secrets.set(k, v) },
+  kvs: { get: kvsGet, getSecret: async (k) => secrets.get(k), setSecret: async (k, v) => void secrets.set(k, v) },
 }));
 vi.mock('../src/graph/publish.js', () => ({ publishRule: vi.fn(async () => {}), unpublishRule: vi.fn(async () => {}) }));
 const admin = (yes) =>
@@ -118,7 +120,19 @@ describe('global page resolvers', () => {
 
   test('listRules reports whether the caller is a Jira admin', async () => {
     admin(true);
-    expect(await handler.listRules({ payload: {}, context })).toEqual({ rules: [], isAdmin: true });
+    expect(await handler.listRules({ payload: {}, context })).toEqual({ rules: [], isAdmin: true, bitbucketConnected: false });
+  });
+
+  test('listRules reports Bitbucket connected once the key is set, and when reading it fails', async () => {
+    admin(false);
+    db.listRules.mockResolvedValueOnce([{ id: 'r1' }]);
+    db.getRuleById.mockResolvedValue({ id: 'r1' });
+    store.set('bitbucket-connected', true);
+    expect(await handler.listRules({ payload: {}, context })).toEqual({ rules: [{ id: 'r1' }], isAdmin: false, bitbucketConnected: true });
+    store.clear();
+    db.listRules.mockResolvedValueOnce([{ id: 'r1' }]);
+    kvsGet.mockRejectedValueOnce(new Error('kvs down'));
+    expect(await handler.listRules({ payload: {}, context })).toEqual({ rules: [{ id: 'r1' }], isAdmin: false, bitbucketConnected: true });
   });
 
   test('approve uses context accountId and a timestamp, ignoring the payload', async () => {

@@ -148,6 +148,12 @@ const App = () => {
         </SectionMessage>
       )}
       {result && !result.error && <Result result={result} verb={result.verb} />}
+      <Heading size="medium">Use Preflight in AI coding tools</Heading>
+      <SectionMessage title="Turn on Preflight tools for external AI assistants">
+        <Text>External access to Preflight&apos;s tools is off by default and set per site.</Text>
+        <Text>A site admin goes to Atlassian Administration → Apps → Sites → your site → Connected apps → Preflight → turn on the tools.</Text>
+        <Text>Rovo agents can use the rules without this step.</Text>
+      </SectionMessage>
       <ModalTransition>
         {confirming && (
           <Modal onClose={() => setConfirming(false)}>

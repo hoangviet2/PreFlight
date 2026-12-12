@@ -33,14 +33,14 @@ const context = { accountId: 'me', localId: 'ari:cloud:ecosystem::extension/app1
 const reply = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
 const project = { key: 'PAY', name: 'Pay', issueTypes: [{ id: '1', name: 'Bug' }, { id: '2', name: 'Task' }, { id: '3', name: 'Sub', subtask: true }] };
 
-// Routes fake Jira by path; `issues` is what JQL search returns, `onCreate` answers POST /issue.
-function jira({ admin = true, issues = [], onCreate } = {}) {
+// Routes fake Jira by path; `issues` is what JQL search returns, `onCreate` answers POST /issue, `failDelete` gets a 403.
+function jira({ admin = true, issues = [], onCreate, failDelete } = {}) {
   let n = 0;
   requestJira.mockImplementation(async (path, init) => {
     if (path.includes('mypermissions')) return reply({ permissions: { ADMINISTER: { havePermission: admin } } });
     if (path.includes('project/search')) return reply({ values: [project] });
     if (path.includes('search/jql')) return reply({ issues });
-    if (init?.method === 'DELETE') return reply(null, 204);
+    if (init?.method === 'DELETE') return failDelete && path.endsWith(failDelete) ? reply({}, 403) : reply(null, 204);
     if (init?.method === 'POST') return onCreate ? onCreate(++n) : reply({ key: `PAY-${++n}` });
     throw new Error(`unexpected ${path}`);
   });
@@ -143,6 +143,14 @@ describe('admin page resolvers', () => {
     expect(deleted).toEqual(['/rest/api/3/issue/PAY-1', '/rest/api/3/issue/PAY-2']);
     expect(db.deleteDemoRules).toHaveBeenCalled();
     expect(res.created.map((c) => c.key ?? c.code)).toEqual(['PAY-1', 'PAY-2', 'PF-7']);
+  });
+
+  test('remove reports a 403 issue delete as a missing Delete issues permission and keeps going', async () => {
+    jira({ issues: [{ key: 'PAY-1' }, { key: 'PAY-2' }], failDelete: '/PAY-2' });
+    const res = await handler.removeDemoData({ context });
+    expect(res.failed).toContainEqual({ item: 'PAY-2', error: 'You need the Delete issues permission in PAY' });
+    expect(res.created.map((c) => c.key ?? c.code)).toEqual(['PAY-1', 'PF-7']);
+    expect(db.deleteDemoRules).toHaveBeenCalled();
   });
 
   test('load with Confluence creates 3 labelled postmortems linked to issues and no rules', async () => {
