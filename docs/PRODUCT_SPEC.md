@@ -77,7 +77,7 @@ Priority: **P0** = must ship for submission · **P1** = ship if on schedule · *
 ### F3. Approve rules (P0)
 - As an owner, I approve / edit / reject drafts in one click — on the Jira issue (issue panel) and in **batch** on the library page ("Approve 12 in 2 minutes").
 - As an owner (or Jira admin), I **retire** an approved rule in one click on the rules page: it moves to `stale`, stops showing on PRs and in `get-rules`, and its Teamwork Graph document is deleted.
-- A rule created on the rules page is owned by its creator by default; the creator can pick another owner on create, and the current owner or a Jira admin can change it later ("Change owner").
+- A rule created on the rules page is owned by its creator by default; the creator can pick another owner on create, and the current owner or a Jira admin can change it later ("Change owner"). A draft approved without an owner gets the approver as its owner.
 - AC: approval records who/when; edited checks are validated (regex compiles, glob valid) before saving.
 
 ### F4. Check engine on pull requests (P0)
