@@ -51,7 +51,7 @@ export const RuleCard = ({ rule, related, nearMisses, children }) => {
             {related.map((w) => <Link key={w.url} href={w.url}>{`${w.key} · ${w.summary}`}</Link>)}
           </Field>
         )}
-        <Field label="Owner">{f.owner ? <User accountId={f.owner} /> : <Text>{EMPTY}</Text>}</Field>
+        <Field label="Owner">{f.owner ? <User accountId={f.owner} /> : <Text>No owner</Text>}</Field>
         <Field label="Targets"><Text>{f.targets}</Text></Field>
         <Field label="Check"><Text>{f.check}</Text></Field>
         <Field label="Trust"><Text>{f.trust}</Text></Field>

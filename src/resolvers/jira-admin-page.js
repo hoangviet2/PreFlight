@@ -153,6 +153,7 @@ resolver.define(
           targets: v.rule.paths.map((pathGlob) => ({ pathGlob })),
           sources: sources.map((ref) => ({ sourceType: /^[A-Z]+-\d+$/.test(ref) ? 'jira' : 'manual', sourceRef: ref })),
           createdBy: context.accountId,
+          ownerAccount: context.accountId,
         });
         out.created.push({ kind: 'rule', code, url, note: 'pre-made' });
       } catch (e) {
