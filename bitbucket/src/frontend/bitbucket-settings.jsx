@@ -74,7 +74,8 @@ const App = () => {
         <Text>1. A workspace admin opens Workspace settings → Custom merge checks and enables them.</Text>
         <Text>2. In each repo, open Repository settings → Merge checks.</Text>
         <Text>3. Enable "Preflight rules" for the target branch (for example main).</Text>
-        <Text>The check then blocks the merge when a blocking rule fails, unless that rule's owner approved the PR.</Text>
+        <Text>4. Tick Required for the check where available (Bitbucket Premium).</Text>
+        <Text>The check then flags the merge on every plan when a blocking rule fails, unless that rule's owner approved the PR. It blocks the merge only when marked Required (Premium).</Text>
       </SectionMessage>
     </Stack>
   );

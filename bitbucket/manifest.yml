@@ -16,8 +16,8 @@ modules:
   bitbucket:mergeCheck:
     - key: preflight-merge-check
       name: Preflight rules
-      description: Blocks merge when a Preflight block rule fails, until the rule
-        owner approves.
+      description: Flags the merge when a Preflight block rule fails, until the rule
+        owner approves. Blocks the merge only when marked Required (Premium).
       function: merge-check
       triggers:
         - on-merge
