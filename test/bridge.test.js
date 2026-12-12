@@ -101,6 +101,25 @@ test('webtrigger returns 200 with a verifiable signed body including rule source
   expect(verify(SECRET, h['x-preflight-timestamp'][0], res.body, h['x-preflight-signature'][0])).toBe(true);
 });
 
+test('webtrigger records Bitbucket contact only for a validly signed request', async () => {
+  const ts = String(Date.now());
+  expect((await rulesWebtrigger(req(ts, sign('wrong', ts, '')))).statusCode).toBe(401);
+  expect(store.has('bitbucket-connected')).toBe(false);
+  expect((await rulesWebtrigger(req(ts, sign(SECRET, ts, '')))).statusCode).toBe(200);
+  expect(store.get('bitbucket-connected')).toBe(true);
+});
+
+test('webtrigger still answers 200 when recording Bitbucket contact fails', async () => {
+  const { kvs } = await import('@forge/kvs');
+  const set = vi.spyOn(kvs, 'set').mockRejectedValueOnce(new Error('kvs down'));
+  const ts = String(Date.now());
+  const res = await rulesWebtrigger(req(ts, sign(SECRET, ts, '')));
+  expect(set).toHaveBeenCalledWith('bitbucket-connected', true);
+  expect(res.statusCode).toBe(200);
+  expect(JSON.parse(res.body)).toEqual({ rules: FULL });
+  set.mockRestore();
+});
+
 test('webtrigger returns a generic 500 when the database fails', async () => {
   listRules.mockRejectedValue(new Error('db password leaked'));
   const ts = String(Date.now());

@@ -28,7 +28,7 @@ const App = () => {
         <Button onClick={load}>Retry</Button>
       </SectionMessage>
     );
-  if (!state.rules.length) return <SectionMessage title="No draft rules from this issue." />;
+  if (!state.rules.length) return <SectionMessage title="No draft rules from this issue" />;
   return (
     <Stack space="space.200">
       {state.rules.map((r) => (

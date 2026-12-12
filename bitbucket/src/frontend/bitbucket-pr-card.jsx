@@ -6,6 +6,8 @@ import { RuleCard } from '../../../src/shared/RuleCard.jsx';
 const MERGE_CHECK_HINT = 'Turn on the Preflight merge check to flag merges with failing rules; it blocks them when marked Required (Bitbucket Premium). Steps are on the Preflight settings page under Workspace settings.';
 
 const OUTCOME = { PASS: 'success', FAIL: 'removed', WARN: 'moved', ERROR: 'default' };
+// Display text only; the resolver values stay uppercase.
+const OUTCOME_LABEL = { PASS: 'Pass', FAIL: 'Fail', WARN: 'Warn', ERROR: 'Error' };
 
 const App = () => {
   const [data, setData] = useState(null);
@@ -32,7 +34,7 @@ const App = () => {
     return (
       <Stack space="space.100">
         {stale}
-        <Text>No Preflight rules apply to the files in this PR</Text>
+        <Text>No Preflight rules apply to the files in this PR.</Text>
         <Text>{MERGE_CHECK_HINT}</Text>
       </Stack>
     );
@@ -44,7 +46,7 @@ const App = () => {
       {data.rules.map(({ rule, outcome, reasons }) => (
         <RuleCard key={rule.code ?? rule.id} rule={rule}>
           <Inline space="space.100" alignBlock="start" shouldWrap>
-            <Lozenge appearance={OUTCOME[outcome]} isBold>{outcome}</Lozenge>
+            <Lozenge appearance={OUTCOME[outcome]} isBold>{OUTCOME_LABEL[outcome] ?? outcome}</Lozenge>
             <Stack space="space.050">
               {reasons.map((r, i) => (
                 <Text key={i}>{r}</Text>

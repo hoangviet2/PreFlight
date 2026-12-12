@@ -19,8 +19,15 @@ resolver.define(
     const status = STATUSES.includes(payload?.status) ? payload.status : undefined;
     const rows = await listRules({ status });
     const rules = await Promise.all(rows.map((r) => getRuleById(r.id)));
+    // A read failure counts as connected, so it never shows a wrong warning or hides the list.
+    let bitbucketConnected = true;
+    try {
+      bitbucketConnected = (await kvs.get('bitbucket-connected')) === true;
+    } catch (e) {
+      console.warn('Could not read Bitbucket status', e);
+    }
     // Lets the page offer "Change owner" only to those setOwner accepts.
-    return { rules, isAdmin: await isJiraAdmin() };
+    return { rules, isAdmin: await isJiraAdmin(), bitbucketConnected };
   }),
 );
 
