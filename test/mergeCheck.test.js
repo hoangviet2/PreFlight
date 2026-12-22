@@ -117,6 +117,16 @@ test('timeout passes with a couldn\'t check message', async () => {
   vi.useFakeTimers();
   bridge.getBridgedRules.mockReturnValue(new Promise(() => {}));
   const p = run(event);
-  await vi.advanceTimersByTimeAsync(4500);
-  expect(await p).toEqual(degraded);
+  await vi.advanceTimersByTimeAsync(9000);
+  expect(await p).toEqual({ success: true, message: expect.stringContaining('it took too long') });
+});
+
+test('a slow evaluation inside the time limit still blocks', async () => {
+  vi.useFakeTimers();
+  bridge.getBridgedRules.mockReturnValue(
+    new Promise((resolve) => setTimeout(() => resolve({ ok: true, rules: [rule('PF-1', 'block')] }), 6000)),
+  );
+  const p = run(event);
+  await vi.advanceTimersByTimeAsync(6000);
+  expect((await p).success).toBe(false);
 });
