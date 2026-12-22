@@ -22,10 +22,6 @@
 
 <p align="center"><a href="#for-judges-install-and-test"><b>→ Judges: install and test it</b></a></p>
 
-<p align="center">
-  <a href="docs/architecture.png"><img src="docs/architecture.png" alt="Preflight architecture: the Jira and Confluence app, the Bitbucket app, Rovo, the Teamwork Graph and AI coding tools" width="900"></a>
-</p>
-
 ---
 
 ## 💡 Inspiration: the problem
@@ -61,20 +57,13 @@ That's **Preflight**.
 
 ---
 
-## 🤖 Use of AI
-
-| Step | Uses AI? | Why |
-|---|---|---|
-| Find lessons and draft a rule | **Yes**, the Rovo agent | Reading an incident and writing it up as a rule is language work |
-| Approve a rule | **No**, a person | The agent has no approve action |
-| Check a pull request | **No**, plain code | The same code always gets the same answer, with no AI cost per pull request |
-| Share rules with AI coding tools | **MCP** (`rovo:mcp`) | The tools read rules, suggest new ones, and report near misses |
-
----
-
 ## 🛠️ Technical execution
 
-Preflight runs entirely on Atlassian Forge. It is **two Forge apps that work as one**, because one app can't be installed on both a Jira site and a Bitbucket workspace. A signed connection joins them. See the [diagram above](docs/architecture.png), or its [HTML version](docs/architecture.html).
+<p align="center">
+  <a href="docs/architecture.png"><img src="docs/architecture.png" alt="Preflight architecture: the Jira and Confluence app, the Bitbucket app, Rovo, the Teamwork Graph and AI coding tools" width="900"></a>
+</p>
+
+Preflight runs entirely on Atlassian Forge. It is **two Forge apps that work as one**, because one app can't be installed on both a Jira site and a Bitbucket workspace. A signed connection joins them. The diagram is also available as [HTML](docs/architecture.html).
 
 | Part | Built with | Where |
 |---|---|---|
