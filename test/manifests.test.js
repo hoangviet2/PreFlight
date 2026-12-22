@@ -22,9 +22,9 @@ test.each(['.', 'bitbucket'])('%s manifest handlers and resources resolve', (dir
   for (const p of [...handlers, ...paths]) expect(existsSync(p), p).toBe(true);
 });
 
-test('Bitbucket manifest declares the merge check on merge and reviewer status', () => {
+test('Bitbucket manifest declares the merge check on push, merge and reviewer status', () => {
   expect(read('bitbucket')).toMatch(
-    /bitbucket:mergeCheck:\n\s+- key: preflight-merge-check\n\s+name: Preflight rules[\s\S]*?triggers:\n\s+- on-merge\n\s+- on-reviewer-status-changed\n/,
+    /bitbucket:mergeCheck:\n\s+- key: preflight-merge-check\n\s+name: Preflight rules[\s\S]*?triggers:\n\s+- on-code-pushed\n\s+- on-merge\n\s+- on-reviewer-status-changed\n/,
   );
 });
 

@@ -20,6 +20,7 @@ modules:
         owner approves. Blocks the merge only when marked Required (Premium).
       function: merge-check
       triggers:
+        - on-code-pushed
         - on-merge
         - on-reviewer-status-changed
   trigger:
