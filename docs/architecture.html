@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}</style></head><body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="1010" viewBox="0 0 1520 1010" font-family="Helvetica, Arial, sans-serif">
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#172B4D"/></marker>
+  <marker id="dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6"><circle cx="5" cy="5" r="4" fill="#172B4D"/></marker>
+  <linearGradient id="rovo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1868DB"/><stop offset="1" stop-color="#BF63F3"/></linearGradient>
+  <linearGradient id="bb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2684FF"/><stop offset="1" stop-color="#0052CC"/></linearGradient>
+
+  <symbol id="jira" viewBox="0 0 56 56"><path d="M28 4 L52 28 L28 52 L4 28Z" fill="#2684FF"/><path d="M28 15 L41 28 L28 41 L15 28Z" fill="#fff"/><path d="M28 21 L35 28 L28 35 L21 28Z" fill="#0052CC"/></symbol>
+  <symbol id="conf" viewBox="0 0 56 56"><path d="M6 42 C16 26 30 24 50 36" stroke="#2684FF" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M6 20 C26 32 40 30 50 14" stroke="#0052CC" stroke-width="9" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="bbk" viewBox="0 0 56 56"><path d="M4 8 H52 L45 50 H11 Z" fill="url(#bb)"/><path d="M20 21 H36 L33 38 H23 Z" fill="#fff"/></symbol>
+  <symbol id="fn" viewBox="0 0 56 56"><path d="M12 14 L3 28 L12 42" stroke="#0052CC" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 14 L53 28 L44 42" stroke="#0052CC" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 6 L17 31 H27 L23 50 L40 23 H30 Z" fill="#FFAB00"/></symbol>
+  <symbol id="gear" viewBox="0 0 56 56"><circle cx="28" cy="28" r="19" fill="none" stroke="#FF8B00" stroke-width="9" stroke-dasharray="6.2 3.75"/><circle cx="28" cy="28" r="15" fill="#FF8B00"/><circle cx="28" cy="28" r="6" fill="#fff"/></symbol>
+  <symbol id="sql" viewBox="0 0 56 56"><path d="M8 11 V45 A20 7 0 0 0 48 45 V11 Z" fill="#0065FF"/><path d="M8 23 A20 7 0 0 0 48 23 M8 34 A20 7 0 0 0 48 34" stroke="#fff" stroke-width="2" fill="none"/><ellipse cx="28" cy="11" rx="20" ry="7" fill="#79B8FF"/></symbol>
+  <symbol id="web" viewBox="0 0 56 56"><rect x="2" y="2" width="52" height="52" rx="8" fill="#6554C0"/><circle cx="28" cy="28" r="14" fill="none" stroke="#fff" stroke-width="3"/><ellipse cx="28" cy="28" rx="6" ry="14" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M14 28 H42" stroke="#fff" stroke-width="2.5"/></symbol>
+  <symbol id="rovoi" viewBox="0 0 56 56"><circle cx="28" cy="28" r="26" fill="url(#rovo)"/><path d="M28 10 Q30.5 25.5 46 28 Q30.5 30.5 28 46 Q25.5 30.5 10 28 Q25.5 25.5 28 10Z" fill="#fff"/></symbol>
+  <symbol id="mcp" viewBox="0 0 56 56"><rect x="2" y="2" width="52" height="52" rx="8" fill="url(#rovo)"/><path d="M21 12 V22 M35 12 V22" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M15 22 H41 V29 A13 13 0 0 1 15 29 Z" fill="#fff"/><path d="M28 42 V48" stroke="#fff" stroke-width="4" stroke-linecap="round"/></symbol>
+  <symbol id="page" viewBox="0 0 56 56"><rect x="3" y="6" width="50" height="44" rx="5" fill="#fff" stroke="#42526E" stroke-width="2.5"/><path d="M3 16 H53" stroke="#42526E" stroke-width="2.5"/><circle cx="9" cy="11" r="1.8" fill="#42526E"/><circle cx="15" cy="11" r="1.8" fill="#42526E"/><rect x="10" y="22" width="36" height="22" rx="3" fill="#DEEBFF" stroke="#0065FF" stroke-width="1.5"/><path d="M15 33 L20 38 L28 28" stroke="#36B37E" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 30 H42 M32 36 H40" stroke="#0065FF" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="twg" viewBox="0 0 56 56"><path d="M12 14 L28 28 L46 12 M28 28 L14 44 M28 28 L44 42" stroke="#6B778C" stroke-width="2.5" fill="none"/><circle cx="28" cy="28" r="8" fill="#0065FF"/><circle cx="12" cy="14" r="6" fill="#36B37E"/><circle cx="46" cy="12" r="6" fill="#FFAB00"/><circle cx="14" cy="44" r="6" fill="#6554C0"/><circle cx="44" cy="42" r="6" fill="#FF5630"/></symbol>
+  <symbol id="term" viewBox="0 0 56 56"><rect x="2" y="6" width="52" height="44" rx="7" fill="#172B4D"/><path d="M12 20 L21 28 L12 36" stroke="#57D9A3" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 37 H40" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></symbol>
+  <symbol id="engine" viewBox="0 0 56 56"><rect x="6" y="3" width="44" height="50" rx="5" fill="#E3FCEF" stroke="#00875A" stroke-width="2.5"/><path d="M13 16 L17 20 L23 12 M13 30 L17 34 L23 26" stroke="#00875A" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 41 L22 49 M22 41 L14 49" stroke="#DE350B" stroke-width="3" stroke-linecap="round"/><path d="M28 16 H43 M28 30 H43 M28 45 H43" stroke="#00875A" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  <symbol id="card" viewBox="0 0 56 56"><rect x="3" y="8" width="50" height="40" rx="5" fill="#fff" stroke="#0065FF" stroke-width="2.5"/><circle cx="14" cy="20" r="4" fill="#36B37E"/><circle cx="14" cy="36" r="4" fill="#FF991F"/><path d="M23 20 H44 M23 36 H40" stroke="#42526E" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="comment" viewBox="0 0 56 56"><path d="M6 8 H50 A4 4 0 0 1 54 12 V38 A4 4 0 0 1 50 42 H22 L12 51 V42 H6 A4 4 0 0 1 2 38 V12 A4 4 0 0 1 6 8Z" fill="#0065FF"/><path d="M12 19 H44 M12 26 H38 M12 33 H30" stroke="#fff" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="shield" viewBox="0 0 56 56"><path d="M28 3 L50 11 V27 C50 40 40 49 28 53 C16 49 6 40 6 27 V11 Z" fill="#DE350B"/><path d="M28 14 V32" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="28" cy="41" r="3.2" fill="#fff"/></symbol>
+  <symbol id="person" viewBox="0 0 40 80"><g stroke="#172B4D" stroke-width="2" fill="none" stroke-linecap="round"><circle cx="20" cy="10" r="8"/><path d="M20 18 V48 M4 30 H36 M20 48 L8 74 M20 48 L32 74"/></g></symbol>
+  <symbol id="env" viewBox="0 0 22 15"><rect x="1" y="1" width="20" height="13" fill="#fff" stroke="#172B4D" stroke-width="1.3"/><path d="M1 1 L11 9 L21 1" fill="none" stroke="#172B4D" stroke-width="1.3"/></symbol>
+</defs>
+
+<!-- title -->
+<text x="30" y="44" font-size="24" font-weight="700" fill="#172B4D">Preflight architecture</text>
+<text x="30" y="66" font-size="13" fill="#6B778C">Every hard lesson becomes an automatic check, on PRs and in AI coding tools</text>
+
+<!-- app boundaries -->
+<rect x="190" y="140" width="780" height="690" rx="14" fill="#F7F9FC" stroke="#8993A4" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="208" y="166" font-size="14" font-weight="700" fill="#0052CC">Preflight · Jira Forge app</text>
+<text x="208" y="183" font-size="11.5" fill="#6B778C">manifest.yml · learns lessons, stores rules</text>
+<rect x="1020" y="360" width="470" height="470" rx="14" fill="#F7F9FC" stroke="#8993A4" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="1038" y="800" font-size="14" font-weight="700" fill="#0052CC">Preflight · Bitbucket Forge app</text>
+<text x="1038" y="817" font-size="11.5" fill="#6B778C">bitbucket/manifest.yml · enforces rules on PRs</text>
+
+<!-- arrows -->
+<g stroke="#172B4D" stroke-width="1.6" fill="none">
+  <path d="M129 230 H294" marker-end="url(#arr)"/>
+  <path d="M366 230 H446" marker-end="url(#arr)"/>
+  <path d="M554 230 H634" stroke-dasharray="6 5" marker-end="url(#arr)"/>
+  <path d="M670 304 V436" marker-end="url(#arr)"/>
+  <path d="M129 470 H294" marker-end="url(#arr)"/>
+  <path d="M366 470 H634" marker-end="url(#arr)"/>
+  <path d="M846 470 H704" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <path d="M129 700 H294" marker-end="url(#arr)"/>
+  <path d="M366 700 H650 V550" marker-end="url(#arr)"/>
+  <path d="M846 700 H690 V550" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <path d="M330 774 V864" marker-end="url(#arr)"/>
+  <path d="M1230 128 V196" marker-start="url(#dot)" marker-end="url(#arr)"/>
+  <path d="M1230 304 V436" stroke-dasharray="6 5" marker-end="url(#arr)"/>
+  <path d="M1196 470 H914" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <path d="M1230 546 V615 M1090 615 H1370"/>
+  <path d="M1090 615 V664 M1230 615 V664 M1370 615 V664" marker-end="url(#arr)"/>
+  <path d="M1404 700 H1462 V230 H1266" marker-end="url(#arr)"/>
+  <path d="M1196 925 H880 V782" marker-start="url(#dot)" marker-end="url(#arr)"/>
+</g>
+<use href="#env" x="583" y="174" width="22" height="15"/>
+<use href="#env" x="1198" y="392" width="22" height="15"/>
+
+<!-- arrow labels -->
+<g font-size="12.5" fill="#172B4D" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">
+  <text x="212" text-anchor="middle"><tspan x="212" y="204">Incident resolved,</tspan><tspan x="212" y="219">bug reopened (1)</tspan></text>
+  <text text-anchor="middle"><tspan x="406" y="204">Enqueue</tspan><tspan x="406" y="219">job (2)</tspan></text>
+  <text text-anchor="middle"><tspan x="594" y="204">Poll</tspan><tspan x="594" y="219">event (3)</tspan></text>
+  <text><tspan x="684" y="362">Saves lesson, comments</tspan><tspan x="684" y="377">"Draft a rule?" on issue (4)</tspan></text>
+  <text text-anchor="middle"><tspan x="212" y="444">Reads postmortem</tspan><tspan x="212" y="459">+ incident (5)</tspan></text>
+  <text text-anchor="middle" x="500" y="459">Creates draft rule (6)</text>
+  <text text-anchor="middle"><tspan x="775" y="444">Reads rules,</tspan><tspan x="775" y="459">writes events</tspan></text>
+  <text text-anchor="middle"><tspan x="212" y="674">Reviews and</tspan><tspan x="212" y="689">approves (7)</tspan></text>
+  <text text-anchor="middle" x="500" y="689">Stores approved rule (8)</text>
+  <text text-anchor="middle"><tspan x="768" y="674">Rules, AI proposals,</tspan><tspan x="768" y="689">near misses</tspan></text>
+  <text><tspan x="344" y="816">Publishes rule</tspan><tspan x="344" y="831">on approve (9)</tspan></text>
+  <text><tspan x="1244" y="156">Pushes code,</tspan><tspan x="1244" y="171">opens PR (10)</tspan></text>
+  <text><tspan x="1244" y="362">PR created, new commit,</tspan><tspan x="1244" y="377">merge clicked (11)</tspan></text>
+  <text text-anchor="middle"><tspan x="1055" y="444">Signed GET approved rules,</tspan><tspan x="1055" y="459">POST hit events · HMAC (12)</tspan></text>
+  <text x="1244" y="592">Checks changed files (13)</text>
+  <text text-anchor="middle"><tspan x="1363" y="204">Card, comment and merge</tspan><tspan x="1363" y="219">result shown on PR (14)</tspan></text>
+  <text text-anchor="middle"><tspan x="1040" y="899">get-rules, propose-rule,</tspan><tspan x="1040" y="914">report-near-miss (15)</tspan></text>
+</g>
+
+<!-- nodes -->
+<use href="#jira" x="67" y="202" width="56" height="56"/>
+<use href="#conf" x="67" y="442" width="56" height="56"/>
+<use href="#person" x="75" y="660" width="40" height="80"/>
+<use href="#fn" x="302" y="202" width="56" height="56"/>
+<rect x="450" y="212" width="100" height="36" rx="8" fill="#fff" stroke="#172B4D" stroke-width="1.5"/>
+<text x="500" y="235" font-size="12.5" text-anchor="middle" fill="#172B4D">Lesson job</text>
+<use href="#gear" x="642" y="202" width="56" height="56"/>
+<use href="#rovoi" x="302" y="442" width="56" height="56"/>
+<use href="#sql" x="642" y="442" width="56" height="56"/>
+<use href="#web" x="852" y="442" width="56" height="56"/>
+<use href="#page" x="302" y="672" width="56" height="56"/>
+<use href="#mcp" x="852" y="672" width="56" height="56"/>
+<use href="#twg" x="302" y="868" width="56" height="56"/>
+<use href="#person" x="1210" y="20" width="40" height="80"/>
+<use href="#bbk" x="1202" y="202" width="56" height="56"/>
+<use href="#engine" x="1202" y="442" width="56" height="56"/>
+<use href="#card" x="1062" y="672" width="56" height="56"/>
+<use href="#comment" x="1202" y="672" width="56" height="56"/>
+<use href="#shield" x="1342" y="672" width="56" height="56"/>
+<use href="#term" x="1202" y="897" width="56" height="56"/>
+
+<!-- captions -->
+<g font-size="13.5" fill="#172B4D" text-anchor="middle" font-weight="600">
+  <text x="95" y="278">Jira</text>
+  <text x="95" y="518">Confluence</text>
+  <text x="95" y="756">Rule owner</text>
+  <text x="330" y="278">Forge trigger</text>
+  <text x="500" y="278">Forge Queue</text>
+  <text x="670" y="278">Forge consumer</text>
+  <text x="330" y="518">Rovo agent</text>
+  <text x="670" y="518">Forge SQL</text>
+  <text x="880" y="518">Web trigger</text>
+  <text x="330" y="748">Preflight rules page</text>
+  <text x="880" y="748">Rovo MCP server</text>
+  <text x="330" y="944">Teamwork Graph</text>
+  <text x="1230" y="118">Developer</text>
+  <text x="1230" y="278">Bitbucket</text>
+  <text x="1230" y="518">evaluatePr()</text>
+  <text x="1090" y="748">PR card</text>
+  <text x="1230" y="748">PR comment</text>
+  <text x="1370" y="748">Merge check</text>
+  <text x="1230" y="973">Claude Code / Cursor</text>
+</g>
+<g font-size="11.5" fill="#6B778C" text-anchor="middle">
+  <text x="95" y="294">Incidents, bugs</text>
+  <text x="95" y="534">Postmortems</text>
+  <text x="330" y="294">issue-updated</text>
+  <text x="670" y="294">jobsHandler</text>
+  <text x="330" y="534">drafts rules via actions</text>
+  <text x="670" y="534">rules · events · lessons</text>
+  <text x="880" y="534">rules-bridge</text>
+  <text x="330" y="764">UI Kit · review, approve</text>
+  <text x="880" y="764">rovo:mcp</text>
+  <text x="330" y="960">Rovo search and chat</text>
+  <text x="1230" y="294">repository and PRs</text>
+  <text x="1230" y="534">shared check engine</text>
+  <text x="1090" y="764">results per rule</text>
+  <text x="1230" y="764">updated on each push</text>
+  <text x="1370" y="764">flags; owner can lift</text>
+  <text x="1230" y="989">AI coding tools (optional)</text>
+</g>
+
+<!-- legend -->
+<g font-size="12" fill="#42526E">
+  <path d="M500 978 H540" stroke="#172B4D" stroke-width="1.6"/><text x="548" y="982">call or data</text>
+  <path d="M640 978 H680" stroke="#172B4D" stroke-width="1.6" stroke-dasharray="6 5"/><text x="688" y="982">event</text>
+</g>
+</svg>
+</body></html>

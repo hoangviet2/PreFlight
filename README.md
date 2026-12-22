@@ -8,7 +8,7 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
 
 ## What it does
 
-1. **Learns** from incidents, postmortems, Slack threads, reverts and reopened bugs.
+1. **Learns** from incidents, postmortems and reopened bugs.
 2. **Drafts rules with checks** using the Preflight Rovo agent. A human approves every rule.
 3. **Checks pull requests** in Bitbucket and flags merges that repeat a known mistake on every plan, blocking them when the check is Required (Bitbucket Premium).
 4. **Teaches AI coding assistants** through MCP (`get_rules`), and learns from them (`report_near_miss`, `propose_rule`).
@@ -25,7 +25,6 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
 
 ### Optional
 - **Call Preflight from Claude Code / Cursor (MCP):** an admin enables the tools in Atlassian Administration → Apps → Sites → your site → Connected apps → Preflight. Then add the MCP server URL `TODO: verified URL` in your client.
-- **Slack:** connect Slack to Teamwork Graph and install the Atlassian Rovo app for Slack, then choose the Preflight agent.
 
 ## Try it in 3 minutes
 1. Rovo → Preflight → "Scan our history for lessons".

@@ -7,7 +7,7 @@
 - [ ] **Demo video** < 5 min, public on **YouTube**, real product, covers bonus specifics
 - [ ] Text description of features and functionality
 - [ ] How the project meets the technology requirement (Forge + Jira, Confluence, Bitbucket, Rovo, Teamwork Graph)
-- [ ] Detailed setup/config instructions for judges (incl. Bitbucket, custom merge checks, external MCP enablement, optional Slack)
+- [ ] Detailed setup/config instructions for judges (incl. Bitbucket, custom merge checks, external MCP enablement)
 - [ ] Category: **Apps for Software Teams**
 - [ ] Bonus prizes selected + one write-up each (below)
 - [ ] Everything in English
@@ -37,9 +37,9 @@
 ## Bonus write-ups (one each)
 
 ### Best Agents
-- `rovo:agent` "Preflight" with 6 actions; drafts rules from postmortems/incidents/Slack threads; cites sources; never auto-approves.
+- `rovo:agent` "Preflight" with 6 actions; drafts rules from postmortems/incidents/reopened bugs; cites sources; never auto-approves.
 - Reusable actions (`get-rules`, `propose-rule`, `report-near-miss`) other agents can call.
-- Available in Rovo chat and (if verified) the Rovo app for Slack.
+- Available in Rovo chat.
 
 ### Best app with Atlassian MCP
 - One `rovo:mcp` module exposing `get_rules`, `report_near_miss`, `propose_rule`.
@@ -50,7 +50,6 @@
 ### Best Teamwork Graph integration
 - Reads context with `requestTeamworkGraph` (related work, owners).
 - Writes approved rules into the graph via `graph:connector` (if step 2 passed) so Rovo Search finds them.
-- Slack context comes through Atlassian's Teamwork Graph Slack connector.
 
 ### Best Marketplace published app
 - Listing link or review ticket link: ______
