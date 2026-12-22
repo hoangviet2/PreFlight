@@ -21,7 +21,7 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
 3. Connect them. In Jira, open **Apps → Preflight rules → Bitbucket connection** and copy the URL and secret. In Bitbucket, open **Workspace settings → Preflight settings**, paste both and save.
 4. Turn on the merge check: **Workspace settings → Custom merge checks → enable them**; in each repo, **Repository settings → Merge checks → enable "Preflight rules"** for the target branch, and tick **Required** where available (Bitbucket Premium).
 5. In Jira: **Apps → Preflight demo data → Load demo data** (about 1 minute).
-6. Import the sample repo `payments-service` into your Bitbucket workspace: `TODO: link`
+6. Import the [sample repo](https://bitbucket.org/preflightt/preflightdemo) into your Bitbucket workspace: **Create → Repository → Import repository**, with the URL `https://bitbucket.org/preflightt/preflightdemo.git`. Then turn on its merge check (step 4).
 7. Open **Apps → Preflight rules** to see drafts and approve them.
 
 ### Optional
