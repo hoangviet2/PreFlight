@@ -42,4 +42,4 @@ See `docs/SETUP.md`. Planning docs live in `docs/`.
 See [PRIVACY.md](PRIVACY.md).
 
 ## License
-TODO (e.g. MIT)
+[MIT](LICENSE)
