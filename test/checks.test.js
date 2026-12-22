@@ -5,7 +5,7 @@ const PF7 = { code: 'PF-7', check: { files: ['payments/**/retry*.ts'], must_cont
 const PF3 = { code: 'PF-3', check: { files: ['payments/**/*.ts'], must_not_contain: ['providerClient\\.request\\((?![^)]*timeout)'], action: 'warn' } };
 const PF11 = { code: 'PF-11', check: { files: ['payments/**/*.ts', 'refunds/**/*.ts'], must_not_contain: ['\\*\\s*100\\b', '/\\s*100\\b'], action: 'warn' } };
 
-// docs/DEMO_DATA.md §4
+// The sample repo and its branches: https://bitbucket.org/preflightt/preflightdemo
 const RETRY_MAIN = `import { providerClient } from "./providerClient";
 
 export async function chargeWithRetry(req: ChargeRequest, maxAttempts = 3) {

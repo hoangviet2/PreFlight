@@ -1,4 +1,4 @@
-// Demo content from docs/DEMO_DATA.md §1 (Jira issues), §2 (postmortems) and §3 (draft rules). Fictional.
+// Demo content: Jira issues, postmortems and draft rules. Fictional.
 
 export const DEMO_LABEL = 'preflight-demo';
 
@@ -46,7 +46,7 @@ export const DEMO_RULES = [
   },
 ];
 
-// docs/DEMO_DATA.md §2. `issue` is the index of the linked DEMO_ISSUES entry.
+// `issue` is the index of the linked DEMO_ISSUES entry.
 export const DEMO_POSTMORTEMS = [
   {
     title: 'Postmortem — Double charge, Oct 2026',

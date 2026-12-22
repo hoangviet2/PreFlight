@@ -1,4 +1,4 @@
-// DDL for docs/ARCHITECTURE.md section 4. Idempotent: every statement uses IF NOT EXISTS.
+// Forge SQL DDL. Idempotent: every statement uses IF NOT EXISTS.
 
 export const RULES = `CREATE TABLE IF NOT EXISTS rules (
   id            VARCHAR(36)  PRIMARY KEY,
