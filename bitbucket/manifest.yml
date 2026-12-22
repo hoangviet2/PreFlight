@@ -22,6 +22,12 @@ modules:
       triggers:
         - on-merge
         - on-reviewer-status-changed
+  trigger:
+    - key: preflight-pr-comment
+      function: pr-comment
+      events:
+        - avi:bitbucket:created:pullrequest
+        - avi:bitbucket:updated:pullrequest
   function:
     - key: resolver
       handler: bitbucket-pr-card.handler
@@ -29,6 +35,8 @@ modules:
       handler: bitbucket-settings.handler
     - key: merge-check
       handler: merge-check.run
+    - key: pr-comment
+      handler: pr-comment.run
 permissions:
   scopes:
     - read:pullrequest:bitbucket
