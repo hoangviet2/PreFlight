@@ -160,7 +160,10 @@ const NearMissHeadline = ({ state }) => {
     );
   if (!state.total) return <Text>No near misses in the last 30 days yet.</Text>;
   return (
-    <Text weight="bold">{`${state.total} near miss${state.total === 1 ? '' : 'es'} in the last 30 days: ${state.human} human (fixed before merge) · ${state.ai} AI (reported)`}</Text>
+    <Stack space="space.050">
+      <Heading size="medium">{`${state.total} near miss${state.total === 1 ? '' : 'es'} in the last 30 days`}</Heading>
+      <Text>{`${state.human} human (fixed before merge) · ${state.ai} AI (reported)`}</Text>
+    </Stack>
   );
 };
 

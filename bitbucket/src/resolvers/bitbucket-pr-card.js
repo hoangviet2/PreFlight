@@ -47,11 +47,22 @@ export async function evaluatePr(workspace, repo, prId) {
       const own = results.filter((r) => r.code === rule.code);
       if (!own.length) return null;
       const outcome = own.reduce((w, r) => (RANK[r.status] > RANK[w] ? r.status : w), 'PASS');
-      return { rule, outcome, reasons: own.filter((r) => r.status === outcome).map((r) => `${r.file}: ${r.reason}`) };
+      return { rule, outcome, reasons: [...new Set(own.filter((r) => r.status === outcome).map((r) => r.reason))] };
     })
     .filter(Boolean)
     .sort((a, b) => RANK[b.outcome] - RANK[a.outcome]);
   return { status: 'ok', rules, pr, warning };
+}
+
+// The one count line, shared by the PR card and the PR comment.
+export function countLine(rules) {
+  const count = (o) => rules.filter((r) => r.outcome === o).length;
+  const warnings = count('WARN');
+  const errors = count('ERROR');
+  return (
+    `${count('FAIL')} failed, ${warnings} warning${warnings === 1 ? '' : 's'}, ${count('PASS')} passed` +
+    (errors ? `, ${errors} could not be checked` : '')
+  );
 }
 
 export async function getPrChecks(context) {
@@ -79,9 +90,7 @@ export async function getPrChecks(context) {
   // Logging must never change the card.
   await postRuleEvents(events).catch(() => {});
 
-  const failing = rules.filter((r) => r.outcome !== 'PASS').length;
-  const summary = failing ? `${failing} of ${rules.length} rules failing` : `All ${rules.length} rules pass`;
-  return { status: 'ok', summary, rules, message: warning };
+  return { status: 'ok', summary: countLine(rules), rules, message: warning };
 }
 
 const resolver = new Resolver();

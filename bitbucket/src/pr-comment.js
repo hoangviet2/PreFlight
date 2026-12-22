@@ -1,6 +1,6 @@
 import { kvs } from '@forge/kvs';
 import { postPrComment, updatePrComment } from './bitbucket/client.js';
-import { evaluatePr } from './resolvers/bitbucket-pr-card.js';
+import { countLine, evaluatePr } from './resolvers/bitbucket-pr-card.js';
 
 const CREATED = 'avi:bitbucket:created:pullrequest';
 // Backticks would close the code span; whitespace runs would break the list line.
@@ -13,12 +13,7 @@ export function buildComment(evaluated) {
   if (!rules.length) {
     lines.push('**Preflight**: No Preflight rules apply to these files');
   } else {
-    const count = (o) => rules.filter((r) => r.outcome === o).length;
-    const errors = count('ERROR');
-    lines.push(
-      `**Preflight**: ${count('FAIL')} failed, ${count('WARN')} warnings, ${count('PASS')} passed` +
-        (errors ? `, ${errors} could not be checked` : ''),
-    );
+    lines.push(`**Preflight**: ${countLine(rules)}`);
   }
   if (warning) lines.push('', `_${warning}_`);
   for (const { rule, outcome, reasons } of rules) {

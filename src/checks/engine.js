@@ -2,6 +2,13 @@ import { minimatch } from 'minimatch';
 
 const MAX_FILES = 50;
 const MAX_BYTES = 300 * 1024;
+const INVALID = 'could not be checked: this rule has an invalid pattern';
+
+// The text a pattern matches literally, or null when it uses real regex syntax.
+function plainText(pattern) {
+  if (/[\\^$.*+?()[\]{}|]/.test(pattern.replace(/\\[^A-Za-z0-9\s]/g, ''))) return null;
+  return pattern.replace(/\\([^A-Za-z0-9\s])/g, '$1');
+}
 
 // Pure: evaluates approved rules against a PR's changed files. fetchFile(path) returns full content.
 export async function evaluateRules(rules, changedFiles, fetchFile) {
@@ -13,7 +20,7 @@ export async function evaluateRules(rules, changedFiles, fetchFile) {
     const severity = check.action;
     const fail = severity === 'block' ? 'FAIL' : 'WARN';
     const push = (file, kind, pattern, status, line, reason) =>
-      results.push({ code, file: file.path, line, pattern, kind, status, severity, reason });
+      results.push({ code, file: file.path, line, pattern, kind, status, severity, reason: `${file.path} ${reason}` });
 
     for (const file of files) {
       if (!check.files.some((g) => minimatch(file.path, g))) continue;
@@ -36,19 +43,20 @@ export async function evaluateRules(rules, changedFiles, fetchFile) {
         }
         if (fetchError || content != null) {
           for (const pattern of mustContain) {
+            const text = plainText(pattern);
             if (fetchError) {
-              push(file, 'must_contain', pattern, 'ERROR', null, `Could not fetch file: ${fetchError.message}`);
+              push(file, 'must_contain', pattern, 'ERROR', null, `could not be checked: ${fetchError.message}`);
               continue;
             }
             let re;
             try {
               re = new RegExp(pattern);
-            } catch (e) {
-              push(file, 'must_contain', pattern, 'ERROR', null, `Invalid pattern: ${e.message}`);
+            } catch {
+              push(file, 'must_contain', pattern, 'ERROR', null, INVALID);
               continue;
             }
-            if (re.test(content)) push(file, 'must_contain', pattern, 'PASS', null, `File contains /${pattern}/`);
-            else push(file, 'must_contain', pattern, fail, null, `File is missing /${pattern}/`);
+            if (re.test(content)) push(file, 'must_contain', pattern, 'PASS', null, text === null ? 'has the code this rule requires' : `contains "${text}"`);
+            else push(file, 'must_contain', pattern, fail, null, text === null ? 'is missing code this rule requires' : `is missing "${text}"`);
           }
         }
       }
@@ -57,13 +65,14 @@ export async function evaluateRules(rules, changedFiles, fetchFile) {
         let re;
         try {
           re = new RegExp(pattern);
-        } catch (e) {
-          push(file, 'must_not_contain', pattern, 'ERROR', null, `Invalid pattern: ${e.message}`);
+        } catch {
+          push(file, 'must_not_contain', pattern, 'ERROR', null, INVALID);
           continue;
         }
+        const text = plainText(pattern);
         const hit = file.addedLines.find((l) => re.test(l.text));
-        if (hit) push(file, 'must_not_contain', pattern, fail, hit.line, `Added line ${hit.line} matches /${pattern}/`);
-        else push(file, 'must_not_contain', pattern, 'PASS', null, `No added line matches /${pattern}/`);
+        if (hit) push(file, 'must_not_contain', pattern, fail, hit.line, `line ${hit.line} ${text === null ? 'has code' : `contains "${text}", which`} this rule doesn't allow`);
+        else push(file, 'must_not_contain', pattern, 'PASS', null, "has no code this rule doesn't allow");
       }
     }
   }

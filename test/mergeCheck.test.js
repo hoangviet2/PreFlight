@@ -45,7 +45,8 @@ beforeEach(() => {
 test('failing block rule blocks with code, title and reason', async () => {
   const r = await run(event);
   expect(r.success).toBe(false);
-  expect(r.message).toContain('PF-1 Title PF-1: src/a.js: Added line 2 matches /console\\.log/');
+  expect(r.message).toContain('PF-1 Title PF-1: src/a.js line 2 contains "console.log", which this rule doesn\'t allow');
+  expect(r.message).not.toContain('/console\\.log/');
   expect(bridge.postRuleEvents).toHaveBeenCalledWith([{ ruleCode: 'PF-1', type: 'hit', ref: '{repo}/pr/7@abc' }]);
 });
 

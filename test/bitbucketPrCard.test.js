@@ -51,8 +51,24 @@ test('failing rules first, summary count, only matching rules', async () => {
   const r = await run();
   expect(r.status).toBe('ok');
   expect(r.rules.map((x) => [x.rule.code, x.outcome])).toEqual([['PF-2', 'FAIL'], ['PF-1', 'PASS']]);
-  expect(r.rules[0].reasons).toEqual(['src/a.js: Added line 2 matches /console\\.log/']);
-  expect(r.summary).toBe('1 of 2 rules failing');
+  expect(r.rules[0].reasons).toEqual(['src/a.js line 2 contains "console.log", which this rule doesn\'t allow']);
+  expect(r.summary).toBe('1 failed, 0 warnings, 1 passed');
+});
+
+test('summary counts warnings and errors apart from failures', async () => {
+  const hit = (code, action, pattern = 'console') => ({ code, check: { action, files: ['src/**'], must_not_contain: [pattern] } });
+  const summary = async (...rules) => {
+    bridge.getBridgedRules.mockResolvedValue({ ok: true, rules });
+    return (await run()).summary;
+  };
+  expect(await summary(hit('A', 'warn'), hit('B', 'block'), hit('C', 'warn'))).toBe('1 failed, 2 warnings, 0 passed');
+  expect(await summary(hit('A', 'warn'))).toContain('1 warning,');
+  expect(await summary(hit('A', 'warn'), hit('B', 'block', '('))).toBe('0 failed, 1 warning, 0 passed, 1 could not be checked');
+});
+
+test('identical reasons within a rule show once', async () => {
+  bridge.getBridgedRules.mockResolvedValue({ ok: true, rules: [rule('PF-1', ['src/**'], { must_not_contain: ['console.log', 'log\\b'] })] });
+  expect((await run()).rules[0].reasons).toEqual(["src/a.js line 2 has code this rule doesn't allow"]);
 });
 
 test('empty when no rule matches the changed files', async () => {
