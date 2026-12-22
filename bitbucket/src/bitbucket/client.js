@@ -93,3 +93,38 @@ export async function getFileAtCommit(workspace, repo, commit, path) {
   if (Buffer.byteLength(r.body) > MAX_BYTES) return skipped;
   return { ok: true, text: r.body };
 }
+
+const commentInit = (method, raw) => ({
+  method,
+  headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+  body: JSON.stringify({ content: { raw } }),
+});
+
+export async function postPrComment(workspace, repo, prId, raw) {
+  const r = await request(
+    () =>
+      api
+        .asApp()
+        .requestBitbucket(route`/2.0/repositories/${workspace}/${repo}/pullrequests/${prId}/comments`, commentInit('POST', raw)),
+    'Pull request not found',
+    true,
+  );
+  if (!r.ok) return r;
+  return { ok: true, id: r.body?.id };
+}
+
+export async function updatePrComment(workspace, repo, prId, commentId, raw) {
+  const r = await request(
+    () =>
+      api
+        .asApp()
+        .requestBitbucket(
+          route`/2.0/repositories/${workspace}/${repo}/pullrequests/${prId}/comments/${commentId}`,
+          commentInit('PUT', raw),
+        ),
+    'Comment not found',
+    true,
+  );
+  if (!r.ok) return r;
+  return { ok: true, id: r.body?.id };
+}

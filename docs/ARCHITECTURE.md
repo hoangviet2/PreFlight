@@ -31,6 +31,7 @@ Manual "Make this a rule" ────┘                                      �
 | Seeder + settings | `jira:adminPage` (UI Kit) | Jira | standard |
 | PR card | `bitbucket:repoPullRequestCard` (UI Kit) | Bitbucket | confirmed module name |
 | Merge check | `bitbucket:mergeCheck` | Bitbucket | confirmed; requires `read:pullrequest:bitbucket`; workspace admin must enable custom merge checks; the app can't enable the check itself, so the Bitbucket settings page shows the steps |
+| PR comment | `trigger` (`avi:bitbucket:created:pullrequest`, `avi:bitbucket:updated:pullrequest`) | Bitbucket | confirmed events; runs under `read:pullrequest:bitbucket` |
 | Lesson listeners | `trigger` | Jira / Confluence / Bitbucket | confirmed, see section 8 |
 | Background jobs | `consumer` + `@forge/events` Queue; `scheduledTrigger` | platform | standard |
 | Storage | `sql` (Forge SQL) | platform | standard; migrations via `migrationRunner` |
@@ -161,6 +162,8 @@ Merge check returns `{ success: boolean, message?: string }`; `success: false` b
 
 Merge check: `merge-check.js` in the Bitbucket app ("Preflight rules", triggers `on-merge` and `on-reviewer-status-changed`) reads workspace/repo/PR ids from the event only and reuses the card's `evaluatePr`. It blocks when a `block` rule has outcome `FAIL`, unless the rule's `ownerAccount` approved the PR (`getPullRequest` returns `approvers`). Rules-page rules default `ownerAccount` to the creator (`createRule`); approving an ownerless draft (`approveOne`) makes the approver its owner; and `setOwner` changes it on any status, only for the current owner or a Jira admin (`isJiraAdmin`); the page shows "Change owner" only to them. The Jira `context.accountId` and Bitbucket `participants[].user.account_id` are both the Atlassian account id, so no mapping is needed (**VERIFY**: not confirmed in Forge docs yet). The message lists `<code> <title>: <first reason>`, capped at 1000 chars. It posts one `hit` per blocking rule (failures swallowed). Any degraded path (bridge error, PR too large, Bitbucket failure, exception, 4.5 s timeout) passes with a "couldn't check" message, so a broken bridge never freezes merges.
 
+PR comment: `pr-comment.js` in the Bitbucket app runs on PR created and on PR updated only when `changes.sourceBranch` is set (a new commit), so its own edits and other updates can't loop. It reads ids from the event only, reuses `evaluatePr`, and `buildComment` (pure) turns the result into markdown: a failed / warnings / passed summary, then each rule's code, title, outcome, action, reasons (in code spans, backticks stripped) and why. It posts the comment as the app and keeps its id in KVS (`pr-comment:<repo uuid without braces>:<pr id>`); later pushes `PUT` that comment, and a 404 posts a new one. Any failure is logged and the trigger returns; it posts no rule events. Anyone who can view the PR sees the comment, including visitors without the app. **VERIFY** on a real workspace: the comment author shows as the app, and the app can edit its own comment.
+
 ## 6. Actions (Rovo agent + MCP tools)
 
 `rovo:mcp` exposes existing `action` modules as tools; the agent uses the same actions.
@@ -206,6 +209,7 @@ Agent prompt essentials (in `src/agent/prompt.txt`):
 | Bitbucket | `avi:bitbucket:fulfilled:pullrequest` (PR merged; filter title starting "Revert"; needs `read:pullrequest:bitbucket`, https://developer.atlassian.com/platform/forge/events-reference/bitbucket/) | `onPullRequestFulfilled` → lesson_sources |
 | Forge | `scheduledTrigger` `trust-decay-daily` (`interval: day`) | `trustDecay` (`src/triggers/trustDecay.js`): each new `acknowledged` event lowers an approved rule's trust by 0.05; below 0.3 → `stale` |
 | Bitbucket merge check | triggers `on-merge`, `on-reviewer-status-changed` (`on-code-pushed` also exists, unused) (https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/, "Triggers") | `merge-check.run` |
+| Bitbucket PR comment | `avi:bitbucket:created:pullrequest`, `avi:bitbucket:updated:pullrequest` (acts only when `changes.sourceBranch` is set) (https://developer.atlassian.com/platform/forge/events-reference/bitbucket/) | `pr-comment.run` |
 
 Heavy work (history scan, many files) goes to a **Queue → consumer**, never inside a UI resolver.
 
@@ -225,9 +229,9 @@ Jira app (root `manifest.yml`):
 
 Bitbucket app (`bitbucket/manifest.yml`; paths below are under `bitbucket/src/`):
 
-- Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck; used by `bitbucket/client.js` for PR, diffstat and diff), `read:repository:bitbucket` (used by `bitbucket/client.js` for file at commit, the `src` route), `write:pullrequest:bitbucket` (add reviewer, not yet declared)
+- Bitbucket: `read:pullrequest:bitbucket` (required by mergeCheck; used by `bitbucket/client.js` for PR, diffstat and diff), `read:repository:bitbucket` (used by `bitbucket/client.js` for file at commit, the `src` route), `write:pullrequest:bitbucket` (add reviewer, not yet declared; not needed for the PR comment: the Bitbucket REST spec lists only `read:pullrequest:bitbucket` for `POST`/`PUT .../pullrequests/{id}/comments`, which `postPrComment` and `updatePrComment` in `bitbucket/client.js` call as the app, so the comment adds no scope and no re-consent)
 - Workspace: `read:workspace:bitbucket` (settings `saveSettings` calls `GET /2.0/user/workspaces/{workspace}/permission` as the user to require workspace owner; VERIFY with `forge lint` once the app is registered)
-- Storage: `storage:app` (used by `bridge/fetchRules.js` via `@forge/kvs` to cache the last good bridged rules, and by the settings page to store the bridge URL and, with `setSecret`, the secret)
+- Storage: `storage:app` (used by `bridge/fetchRules.js` via `@forge/kvs` to cache the last good bridged rules, by `pr-comment.js` to keep each PR's comment id, and by the settings page to store the bridge URL and, with `setSecret`, the secret)
 - External fetch (option B bridge): `*.hello.atlassian-dev.net` in `permissions.external.fetch.backend`, the Forge web trigger host, so the Bitbucket app can call the Jira app's web trigger. Nothing else is allowed.
 
 Bridge config: the main path is per install. Jira: `getBridgeSettings` / `regenerateBridgeSecret` (admin only) return `webTrigger.getUrl('rules-bridge')` and a `randomBytes(32)` hex secret kept with `kvs.setSecret`. Bitbucket: the `bitbucket:workspaceSettingsMenuPage` (workspace admins only) saves the URL with `kvs.set` (only `https://*.hello.atlassian-dev.net`, no credentials or port) and the secret with `kvs.setSecret`, and never returns the secret. `getBridgeConfig` uses storage when both values are stored, otherwise both env values. Dev fallback: Jira app gets `PREFLIGHT_BRIDGE_SECRET`; Bitbucket app gets the same `PREFLIGHT_BRIDGE_SECRET` plus `PREFLIGHT_BRIDGE_URL` (from `forge webtrigger create -f rules-bridge` in the root). All set with `forge variables set --encrypt`; add `-e production` for production. Steps: `docs/SETUP.md` §7.

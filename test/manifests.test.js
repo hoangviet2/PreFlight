@@ -9,7 +9,8 @@ test('Jira manifest has no Bitbucket modules, scopes or egress', () => {
 });
 
 test('Bitbucket manifest has no Jira-app modules', () => {
-  expect(read('bitbucket')).not.toMatch(/jira:|sql:|rovo:|action:|trigger:|consumer:|webtrigger:/);
+  // trigger: is allowed for the PR comment.
+  expect(read('bitbucket')).not.toMatch(/jira:|sql:|rovo:|action:|consumer:|webtrigger:/);
 });
 
 test.each(['.', 'bitbucket'])('%s manifest handlers and resources resolve', (dir) => {
@@ -34,4 +35,11 @@ test('MCP tools list propose-rule and report-near-miss with their own inputs', (
   expect(inputs('create-draft-rule')).toEqual(['title', 'why', 'paths', 'mustContain', 'mustNotContain', 'action', 'sourceRefs']);
   expect(inputs('propose-rule')).toEqual(['title', 'why', 'paths', 'sourceRef']);
   expect(inputs('report-near-miss')).toEqual(['ruleCode', 'summary', 'ref']);
+});
+
+test('Bitbucket manifest triggers the PR comment on PR created and updated', () => {
+  expect(read('bitbucket')).toMatch(
+    /trigger:\n\s+- key: preflight-pr-comment\n\s+function: pr-comment\n\s+events:\n\s+- avi:bitbucket:created:pullrequest\n\s+- avi:bitbucket:updated:pullrequest\n/,
+  );
+  expect(read('bitbucket')).toMatch(/- key: pr-comment\n\s+handler: pr-comment\.run\n/);
 });

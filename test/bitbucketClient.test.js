@@ -6,7 +6,7 @@ vi.mock('@forge/api', async (orig) => ({
   default: { asApp: () => ({ requestBitbucket }) },
 }));
 
-const { getPullRequest, getDiffstat, getDiff, getFileAtCommit } = await import('../bitbucket/src/bitbucket/client.js');
+const { getPullRequest, getDiffstat, getDiff, getFileAtCommit, postPrComment, updatePrComment } = await import('../bitbucket/src/bitbucket/client.js');
 
 const res = (body, { status = 200, headers = {} } = {}) => ({
   ok: status >= 200 && status < 300,
@@ -93,4 +93,24 @@ test('a request that never resolves times out', async () => {
   vi.useRealTimers();
   expect(r.ok).toBe(false);
   expect(r.message).toContain('did not respond in time');
+});
+
+test('postPrComment POSTs the raw markdown and returns the new id', async () => {
+  requestBitbucket.mockResolvedValue(res({ id: 42 }, { status: 201 }));
+  expect(await postPrComment('ws', 'repo', 7, '**Preflight**')).toEqual({ ok: true, id: 42 });
+  const [r, init] = requestBitbucket.mock.calls[0];
+  expect(r.value).toBe('/2.0/repositories/ws/repo/pullrequests/7/comments');
+  expect(init.method).toBe('POST');
+  expect(init.body).toBe('{"content":{"raw":"**Preflight**"}}');
+});
+
+test('updatePrComment PUTs the stored comment; a 404 comes back with its status', async () => {
+  requestBitbucket.mockResolvedValue(res({ id: 42 }));
+  expect(await updatePrComment('ws', 'repo', 7, 42, 'x')).toEqual({ ok: true, id: 42 });
+  const [r, init] = requestBitbucket.mock.calls[0];
+  expect(r.value).toBe('/2.0/repositories/ws/repo/pullrequests/7/comments/42');
+  expect(init.method).toBe('PUT');
+  expect(init.body).toBe('{"content":{"raw":"x"}}');
+  requestBitbucket.mockResolvedValue(res(null, { status: 404 }));
+  expect(await updatePrComment('ws', 'repo', 7, 42, 'x')).toMatchObject({ ok: false, status: 404 });
 });
