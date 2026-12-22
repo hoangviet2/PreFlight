@@ -58,13 +58,13 @@ test('buildComment lists a failing block rule with reason in a code span and why
   const text = buildComment({
     status: 'ok',
     rules: [
-      { rule: rule('PF-7', 'block'), outcome: 'FAIL', reasons: ['src/a.js: Added line 2 matches /console\\.log/'] },
+      { rule: rule('PF-7', 'block'), outcome: 'FAIL', reasons: ['src/a.js line 2 contains "console.log"'] },
       { rule: rule('PF-8', 'warn'), outcome: 'PASS', reasons: [] },
     ],
   });
   expect(text.split('\n')[0]).toBe('**Preflight**: 1 failed, 0 warnings, 1 passed');
   expect(text).toContain('**PF-7 Title PF-7**: FAIL (block)');
-  expect(text).toContain('`src/a.js: Added line 2 matches /console\\.log/`');
+  expect(text).toContain('`src/a.js line 2 contains "console.log"`');
   expect(text).toContain('Why: Why PF-7');
   expect(text).not.toContain('could not be checked');
 });
@@ -82,6 +82,7 @@ test('buildComment counts ERROR rules only when present and shows the warning', 
 test('buildComment strips backticks so a reason cannot leave its code span', () => {
   const text = buildComment({ status: 'ok', rules: [{ rule: rule('PF-1', 'warn'), outcome: 'WARN', reasons: ['a`b.js: x``y'] }] });
   expect(text).toContain('`ab.js: xy`');
+  expect(text.split('\n')[0]).toBe('**Preflight**: 0 failed, 1 warning, 0 passed');
 });
 
 test('buildComment with no rules says so', () => {

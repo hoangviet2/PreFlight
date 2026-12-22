@@ -1,8 +1,9 @@
-import React from 'react';
-import { Box, Heading, Inline, Link, Lozenge, Stack, Text, User, xcss } from '@forge/react';
+import React, { useState } from 'react';
+import { Box, Button, Heading, Inline, Link, Lozenge, Stack, Text, User, xcss } from '@forge/react';
 
 const EMPTY = '—';
 const APPEARANCE = { draft: 'inprogress', approved: 'success', rejected: 'removed', stale: 'moved' };
+const OUTCOME = { PASS: 'success', FAIL: 'removed', WARN: 'moved', ERROR: 'default' };
 const cardStyle = xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius', padding: 'space.200' });
 
 const list = (v) => (Array.isArray(v) && v.length ? v.join(', ') : EMPTY);
@@ -41,15 +42,55 @@ const Field = ({ label, children }) => (
   </Inline>
 );
 
-export const RuleCard = ({ rule, related, nearMisses, children }) => {
+// Holds the toggle state, so RuleCard itself stays hook-free.
+const RuleDetails = ({ children }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Inline>
+        <Button onClick={() => setOpen(!open)}>{open ? 'Hide rule details' : 'Rule details'}</Button>
+      </Inline>
+      {open && children}
+    </>
+  );
+};
+
+// With an outcome (PR card) the result leads: a pass is one line, anything else shows its reasons first.
+export const RuleCard = ({ rule, related, nearMisses, outcome, reasons = [], children }) => {
   const f = formatRule(rule);
+  const title = (
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      <Heading size="small" id={`rule-${rule.id}`}>{f.title}</Heading>
+      {outcome ? (
+        <Lozenge appearance={OUTCOME[outcome]} isBold>{cap(outcome.toLowerCase())}</Lozenge>
+      ) : (
+        <Lozenge appearance={APPEARANCE[f.status] ?? 'default'}>{cap(f.status)}</Lozenge>
+      )}
+    </Inline>
+  );
+  if (outcome === 'PASS') return <Box xcss={cardStyle}>{title}</Box>;
+  const details = (
+    <>
+      {/* "No owner", not EMPTY: a shipped acceptance criterion of issue #84 (PR #88). */}
+      <Field label="Owner">{f.owner ? <User accountId={f.owner} /> : <Text>No owner</Text>}</Field>
+      <Field label="Targets"><Text>{f.targets}</Text></Field>
+      <Field label="Check"><Text>{f.check}</Text></Field>
+      <Field label="Trust"><Text>{f.trust}</Text></Field>
+      {/* undefined hides the row (issue panel, admin page); null shows EMPTY while counts load or fail. */}
+      {nearMisses !== undefined && <Field label="Near misses"><Text>{typeof nearMisses === 'number' ? String(nearMisses) : EMPTY}</Text></Field>}
+      {f.approvedAt !== null && (
+        <Field label="Approved">
+          {f.approvedBy ? <User accountId={f.approvedBy} /> : <Text>{EMPTY}</Text>}
+          <Text>{f.approvedAt}</Text>
+        </Field>
+      )}
+    </>
+  );
   return (
     <Box xcss={cardStyle}>
       <Stack space="space.100">
-        <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Heading size="small" id={`rule-${rule.id}`}>{f.title}</Heading>
-          <Lozenge appearance={APPEARANCE[f.status] ?? 'default'}>{cap(f.status)}</Lozenge>
-        </Inline>
+        {title}
+        {reasons.map((r) => <Text key={r}>{r}</Text>)}
         <Text>{f.why}</Text>
         <Field label="Sources">
           {f.sources.length ? f.sources.map((s, i) => (s.url ? <Link key={i} href={s.url}>{s.label}</Link> : <Text key={i}>{s.label}</Text>)) : <Text>{EMPTY}</Text>}
@@ -59,19 +100,7 @@ export const RuleCard = ({ rule, related, nearMisses, children }) => {
             {related.map((w) => <Link key={w.url} href={w.url}>{`${w.key} · ${w.summary}`}</Link>)}
           </Field>
         )}
-        {/* "No owner", not EMPTY: a shipped acceptance criterion of issue #84 (PR #88). */}
-        <Field label="Owner">{f.owner ? <User accountId={f.owner} /> : <Text>No owner</Text>}</Field>
-        <Field label="Targets"><Text>{f.targets}</Text></Field>
-        <Field label="Check"><Text>{f.check}</Text></Field>
-        <Field label="Trust"><Text>{f.trust}</Text></Field>
-        {/* undefined hides the row (issue panel, admin page); null shows EMPTY while counts load or fail. */}
-        {nearMisses !== undefined && <Field label="Near misses"><Text>{typeof nearMisses === 'number' ? String(nearMisses) : EMPTY}</Text></Field>}
-        {f.approvedAt !== null && (
-          <Field label="Approved">
-            {f.approvedBy ? <User accountId={f.approvedBy} /> : <Text>{EMPTY}</Text>}
-            <Text>{f.approvedAt}</Text>
-          </Field>
-        )}
+        {outcome ? <RuleDetails>{details}</RuleDetails> : details}
         {children}
       </Stack>
     </Box>

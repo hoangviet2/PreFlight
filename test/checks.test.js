@@ -108,7 +108,24 @@ test('invalid pattern and fetch rejection give ERROR on that rule only', async (
   ];
   const fetchFile = vi.fn(async () => { throw new Error('boom'); });
   const { results } = await evaluateRules([PF7, badRe, PF11], changed, fetchFile);
-  expect(results.find((r) => r.code === 'PF-7')).toMatchObject({ status: 'ERROR', reason: expect.stringContaining('boom') });
-  expect(results.find((r) => r.code === 'BAD')).toMatchObject({ status: 'ERROR', reason: expect.stringContaining('Invalid pattern') });
+  expect(results.find((r) => r.code === 'PF-7')).toMatchObject({ status: 'ERROR', reason: 'payments/retry.ts could not be checked: boom' });
+  expect(results.find((r) => r.code === 'BAD')).toMatchObject({ status: 'ERROR', reason: 'refunds/convert.ts could not be checked: this rule has an invalid pattern' });
   expect(results.filter((r) => r.code === 'PF-11' && r.file === 'refunds/convert.ts').map((r) => r.status)).toEqual(['WARN', 'PASS']);
+});
+
+test.each([
+  ['must_contain', 'Idempotency-Key', 'x', 'WARN', 'payments/retry.ts is missing "Idempotency-Key"'],
+  ['must_contain', 'Idempotency-Key', 'Idempotency-Key', 'PASS', 'payments/retry.ts contains "Idempotency-Key"'],
+  ['must_contain', 'a\\d', 'x', 'WARN', 'payments/retry.ts is missing code this rule requires'],
+  ['must_contain', 'a\\d', 'a1', 'PASS', 'payments/retry.ts has the code this rule requires'],
+  ['must_not_contain', 'console\\.log', 'console.log(1)', 'WARN', 'payments/retry.ts line 3 contains "console.log", which this rule doesn\'t allow'],
+  ['must_not_contain', 'console.log', 'console.log(1)', 'WARN', "payments/retry.ts line 3 has code this rule doesn't allow"],
+  ['must_not_contain', 'console\\.log', 'x', 'PASS', "payments/retry.ts has no code this rule doesn't allow"],
+  ['must_not_contain', 'console.log', 'x', 'PASS', "payments/retry.ts has no code this rule doesn't allow"],
+  ['must_contain', '(', 'x', 'ERROR', 'payments/retry.ts could not be checked: this rule has an invalid pattern'],
+  ['must_not_contain', '(', 'x', 'ERROR', 'payments/retry.ts could not be checked: this rule has an invalid pattern'],
+])('plain-English reason: %s %s on "%s" is %s', async (kind, pattern, text, status, reason) => {
+  const rule = { code: 'X', check: { files: ['**/*.ts'], [kind]: [pattern], action: 'warn' } };
+  const { results } = await evaluateRules([rule], [{ path: 'payments/retry.ts', addedLines: [{ line: 3, text }] }], async () => text);
+  expect(results).toEqual([expect.objectContaining({ status, reason })]);
 });

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-vi.mock('@forge/react', () => ({ xcss: (s) => s, Box: 'Box', Heading: 'Heading', Inline: 'Inline', Link: 'Link', Lozenge: 'Lozenge', Stack: 'Stack', Text: 'Text', User: 'User' }));
+vi.mock('@forge/react', () => ({ xcss: (s) => s, Box: 'Box', Button: 'Button', Heading: 'Heading', Inline: 'Inline', Link: 'Link', Lozenge: 'Lozenge', Stack: 'Stack', Text: 'Text', User: 'User' }));
 const { formatRule, RuleCard } = await import('../src/shared/RuleCard.jsx');
 
 test('formatRule tolerates missing owner, sources and trust', () => {
@@ -37,4 +37,16 @@ test('RuleCard status lozenge is sentence case', () => {
   for (const [status, label] of [['draft', 'Draft'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['stale', 'Stale']]) {
     expect(JSON.stringify(RuleCard({ rule: { status } }))).toContain(`"children":"${label}"`);
   }
+});
+
+test('RuleCard with an outcome leads with the result and keeps a pass to one line', () => {
+  const rule = { code: 'PF-1', title: 'T', status: 'approved', why: 'Because', sources: [{ sourceType: 'jira', sourceRef: 'INC-1' }] };
+  const render = (outcome) => JSON.stringify(RuleCard({ rule, outcome, reasons: ['a.js is missing "x"'] }));
+  const pass = render('PASS');
+  expect(pass).toContain('"children":"Pass"');
+  expect(pass).toContain('PF-1 · T');
+  expect(pass).not.toMatch(/Because|INC-1|Rule details|is missing|Approved/);
+  const fail = render('FAIL');
+  expect(fail).toMatch(/"children":"Fail".*a\.js is missing.*Because.*jira: INC-1/);
+  expect(fail).not.toContain('"children":"Approved"');
 });
