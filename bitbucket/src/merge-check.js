@@ -2,7 +2,7 @@ import { postRuleEvents } from './bridge/fetchRules.js';
 import { evaluatePr } from './resolvers/bitbucket-pr-card.js';
 
 const LIMIT = 1000;
-const TIMEOUT_MS = 4500;
+const TIMEOUT_MS = 9000;
 const DEGRADED = "Preflight couldn't check this PR, so it doesn't block the merge";
 
 async function check(workspace, repo, prId) {
