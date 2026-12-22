@@ -251,11 +251,16 @@ def transcripts_dir():
     return config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(REPO))
 
 
-def prompt_text(line):
-    content = json.loads(line)["message"]["content"]
-    if isinstance(content, str):
-        return content
-    return " ".join(b.get("text", "") for b in content if isinstance(b, dict))
+def prompt_text(f):
+    """Text of the transcript's first message: the agent's prompt. Newer transcripts start with attachment lines."""
+    for line in f:
+        msg = json.loads(line).get("message")
+        if isinstance(msg, dict):
+            content = msg.get("content", "")
+            if isinstance(content, str):
+                return content
+            return " ".join(b.get("text", "") for b in content if isinstance(b, dict))
+    return ""
 
 
 def cost_usd(job):
@@ -271,8 +276,7 @@ def cost_usd(job):
     total = 0.0
     for path in transcripts_dir().glob("*/subagents/agent-*.jsonl"):
         with path.open() as f:
-            first = f.readline()
-            if not first or needle not in prompt_text(first):
+            if needle not in prompt_text(f):
                 continue
             usage_by_message = {}
             for line in f:
